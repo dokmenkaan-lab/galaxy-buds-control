@@ -23,10 +23,10 @@
         {
           "version": "1.0",
           "buildVersion": "1",
-          "date": "2026-12-27T19:35:00Z",
+          "date": "2026-12-27T20:17:06Z",
           "localizedDescription": "Initial release of Galaxy Buds Control for Samsung Galaxy Buds2 Pro (SM-R510) with animated BLE connection sheet, monochrome White/Black themes, ANC/Ambient/Voice Detect, 6-preset Equalizer, Touch Controls, Find My Earbuds, live battery & RSSI diagnostics, and notifications.",
           "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v1.0/GalaxyBudsControl.ipa",
-          "size": 0,
+          "size": 730500,
           "minOSVersion": "17.0"
         }
       ],
@@ -44,7 +44,7 @@
       "title": "Galaxy Buds Control 1.0",
       "identifier": "galaxy_buds_control_1_0",
       "caption": "Native monochrome BLE controller for Samsung Galaxy Buds2 Pro is now available.",
-      "date": "2026-12-27T19:35:00Z",
+      "date": "2026-12-27T20:17:06Z",
       "tintColor": "#000000",
       "notify": false,
       "url": "https://github.com/dokmenkaan-lab/galaxy-buds-control",
