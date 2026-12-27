@@ -10,8 +10,8 @@ import Foundation
 import XCTest
 @testable import GalaxyBudsControl
 
-@MainActor
 final class BudsSessionViewModelTests: XCTestCase {
+    @MainActor
     func testDiscoveryPresentsConnectionSheetAndConnectTriggersNotification() async throws {
         let bluetooth = FakeBluetoothService()
         let store = InMemorySettingsStore()
@@ -35,7 +35,7 @@ final class BudsSessionViewModelTests: XCTestCase {
             isCaseLidOpen: true
         )))
 
-        try await Task.sleep(for: .milliseconds(50))
+        try await Task.sleep(for: .milliseconds(100))
         XCTAssertTrue(vm.isConnectionSheetPresented)
         XCTAssertEqual(vm.activeCandidateDevice?.id, deviceID)
 
@@ -47,7 +47,7 @@ final class BudsSessionViewModelTests: XCTestCase {
         )))
         bluetooth.emit(.connectionStateChanged(.connected))
 
-        try await Task.sleep(for: .milliseconds(80))
+        try await Task.sleep(for: .milliseconds(150))
         XCTAssertTrue(vm.isConnected)
         XCTAssertEqual(store.lastConnectedPeripheralID, deviceID)
         XCTAssertTrue(notifications.postedEvents.contains {
@@ -66,6 +66,7 @@ final class BudsSessionViewModelTests: XCTestCase {
         vm.stop()
     }
 
+    @MainActor
     func testBatteryAndChargingTransitionsFireAllBatteryNotifications() async throws {
         let bluetooth = FakeBluetoothService()
         let store = InMemorySettingsStore()

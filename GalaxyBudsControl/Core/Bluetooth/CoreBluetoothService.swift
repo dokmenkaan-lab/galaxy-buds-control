@@ -849,9 +849,10 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
     }
 
     public nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
-        let restoredPeripheral = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first
+        let restoredID = ((dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first)?.identifier
         MainActor.assumeIsolated {
-            guard let peripheral = restoredPeripheral else { return }
+            guard let restoredID,
+                  let peripheral = centralManager.retrievePeripherals(withIdentifiers: [restoredID]).first else { return }
             discoveredPeripherals[peripheral.identifier] = peripheral
             activePeripheral = peripheral
             peripheral.delegate = self
