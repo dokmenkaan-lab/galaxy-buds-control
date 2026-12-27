@@ -1,0 +1,311 @@
+//
+//  DeviceView.swift
+//  GalaxyBudsControl
+//
+//  Unboxed Apple Settings-inspired Device inspection screen showing Firmware,
+//  Bluetooth GATT telemetry, live RSSI signal history, and filterable Device Logs.
+//
+
+import SwiftUI
+
+public struct DeviceView: View {
+    @Environment(\.monochromePalette) private var palette
+    private let session: BudsSessionViewModel
+    private let diagnostics: DeviceDiagnosticsViewModel
+
+    public init(session: BudsSessionViewModel, diagnostics: DeviceDiagnosticsViewModel) {
+        self.session = session
+        self.diagnostics = diagnostics
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Device")
+                        .font(.system(size: 32, weight: .bold))
+                        .foregroundStyle(palette.primary)
+                    Spacer()
+                    if session.isConnected {
+                        Button("Refresh") {
+                            session.refreshTelemetry()
+                        }
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(palette.primary)
+                    }
+                }
+                .padding(.top, 12)
+                .padding(.bottom, 22)
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+
+                // 1. Firmware & Hardware
+                firmwareSection
+                    .padding(.bottom, LayoutMetrics.sectionSpacing)
+
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
+                    .padding(.bottom, LayoutMetrics.sectionSpacing)
+
+                // 2. Bluetooth Information
+                bluetoothSection
+                    .padding(.bottom, LayoutMetrics.sectionSpacing)
+
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
+                    .padding(.bottom, LayoutMetrics.sectionSpacing)
+
+                // 3. Live RSSI Signal
+                rssiSection
+                    .padding(.bottom, LayoutMetrics.sectionSpacing)
+
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
+                    .padding(.bottom, LayoutMetrics.sectionSpacing)
+
+                // 4. Device Logs
+                logsSection
+                    .padding(.bottom, 44)
+            }
+        }
+        .scrollIndicators(.hidden)
+        .background(palette.background.ignoresSafeArea())
+    }
+
+    // MARK: - 1. Firmware & Hardware
+
+    private var firmwareSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            MinimalSectionHeader("Firmware")
+
+            MinimalInfoRow("Model", value: session.deviceInfo.modelNumber, monospacedValue: true)
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            MinimalInfoRow("Firmware Version", value: session.deviceInfo.formattedFirmware, monospacedValue: true)
+
+            if let hardware = session.deviceInfo.hardwareRevision {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                MinimalInfoRow("Hardware Revision", value: hardware, monospacedValue: true)
+            }
+
+            if let software = session.deviceInfo.softwareRevision {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                MinimalInfoRow("Software Revision", value: software, monospacedValue: true)
+            }
+
+            if let color = session.deviceInfo.colorVariant {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                MinimalInfoRow("Finish", value: color.displayName)
+            }
+
+            if let serial = session.deviceInfo.serialNumber {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                MinimalInfoRow("Serial Number", value: serial, monospacedValue: true)
+            }
+
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+            MinimalInfoRow("Manufacturer", value: session.deviceInfo.manufacturerName)
+        }
+    }
+
+    // MARK: - 2. Bluetooth Information
+
+    private var bluetoothSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            MinimalSectionHeader("Bluetooth Information")
+
+            MinimalInfoRow("State", value: session.connectionState.statusTitle)
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            MinimalInfoRow("Device Name", value: session.displayDeviceName)
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            MinimalInfoRow("Peripheral UUID", value: session.deviceInfo.formattedPeripheralID, monospacedValue: true)
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            MinimalInfoRow(
+                "Control Pipe (A7A4)",
+                value: session.deviceInfo.hasSamsungControlPipe ? "Available" : "Unavailable"
+            )
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            MinimalInfoRow(
+                "State Readback",
+                value: session.deviceInfo.hasReceivedInboundProtocolFrame
+                    ? "Live BLE Notify"
+                    : "Write-Only (RFCOMM Restricted on iOS)"
+            )
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            MinimalInfoRow("ATT Write Limit", value: "\(session.deviceInfo.maxWriteLength) bytes", monospacedValue: true)
+
+            if !session.deviceInfo.discoveredServiceUUIDs.isEmpty {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                MinimalInfoRow(
+                    "GATT Services",
+                    value: session.deviceInfo.discoveredServiceUUIDs.joined(separator: ", "),
+                    monospacedValue: true
+                )
+            }
+
+            VStack(spacing: 10) {
+                if session.isConnected {
+                    Button("Disconnect") {
+                        session.disconnect()
+                    }
+                    .buttonStyle(MonochromeSecondaryButtonStyle())
+                } else {
+                    Button("Connect") {
+                        session.presentConnectionSheet()
+                    }
+                    .buttonStyle(MonochromePrimaryButtonStyle())
+                }
+            }
+            .padding(.horizontal, LayoutMetrics.horizontalPadding)
+            .padding(.top, 18)
+        }
+    }
+
+    // MARK: - 3. Live RSSI Signal
+
+    private var rssiSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            MinimalSectionHeader(
+                "Signal (RSSI)",
+                trailing: session.signalQuality.title
+            )
+
+            HStack(alignment: .lastTextBaseline, spacing: 14) {
+                Text(diagnostics.formattedCurrentRSSI)
+                    .font(.system(size: 36, weight: .light))
+                    .foregroundStyle(session.currentRSSI == nil ? palette.tertiary : palette.primary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+
+                SignalBarsView(quality: session.signalQuality)
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("Average")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(palette.tertiary)
+                    Text(diagnostics.formattedAverageRSSI)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(palette.secondary)
+                        .monospacedDigit()
+                }
+            }
+            .padding(.horizontal, LayoutMetrics.horizontalPadding)
+
+            SignalSparklineView(samples: session.rssiHistory)
+                .frame(height: 62)
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+        }
+    }
+
+    // MARK: - 4. Device Logs
+
+    private var logsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("DEVICE LOGS")
+                    .font(.system(size: 13, weight: .semibold))
+                    .tracking(0.4)
+                    .foregroundStyle(palette.secondary)
+
+                Spacer()
+
+                ShareLink(item: diagnostics.buildDiagnosticReport()) {
+                    Text("Export")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.primary)
+                }
+
+                if !session.logs.isEmpty {
+                    Text("·")
+                        .foregroundStyle(palette.tertiary)
+                    Button("Clear") {
+                        session.clearLogs()
+                    }
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.secondary)
+                }
+            }
+            .padding(.horizontal, LayoutMetrics.horizontalPadding)
+
+            // Monochrome category filter bar
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    categoryFilterPill(title: "All", category: nil)
+                    ForEach(LogCategory.allCases) { category in
+                        categoryFilterPill(title: category.rawValue, category: category)
+                    }
+                }
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+            }
+
+            if diagnostics.filteredLogs.isEmpty {
+                Text("No diagnostic events recorded yet.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(palette.tertiary)
+                    .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                    .padding(.vertical, 16)
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(diagnostics.filteredLogs.prefix(80)) { entry in
+                        logRow(entry)
+                        HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                    }
+                }
+            }
+        }
+    }
+
+    private func categoryFilterPill(title: String, category: LogCategory?) -> some View {
+        let isSelected = diagnostics.selectedCategory == category
+        return Button {
+            withAnimation(Motion.controlSpring) {
+                diagnostics.selectedCategory = category
+            }
+        } label: {
+            Text(title)
+                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(isSelected ? palette.inversePrimary : palette.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isSelected ? palette.primary : palette.controlTrack)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func logRow(_ entry: DeviceLogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(entry.category.rawValue)
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(palette.primary)
+                    .frame(width: 30, alignment: .leading)
+
+                Text(entry.message)
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 8)
+
+                Text(entry.shortTimeString)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(palette.tertiary)
+            }
+
+            if let hex = entry.hexPayload, !hex.isEmpty {
+                Text(hex)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(palette.secondary)
+                    .padding(.leading, 38)
+            }
+        }
+        .padding(.horizontal, LayoutMetrics.horizontalPadding)
+        .padding(.vertical, 10)
+    }
+}

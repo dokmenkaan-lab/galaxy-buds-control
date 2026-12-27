@@ -1,0 +1,697 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AEAE18D5CE689C0FBDB41534 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 65B310EFAEF1E7B6E7B8B8D3 /* Assets.xcassets */; };
+		C23C08B834DA88B303E25981 /* AppContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7616B7CBD44D6854003E71E /* AppContainer.swift */; };
+		56B52B8DD21F3E802BFAB7C3 /* GalaxyBudsControlApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 417F4227528BB1A15FCC9EDF /* GalaxyBudsControlApp.swift */; };
+		A16190FC1DFD4672ACA93258 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3780A5BE2C81A3E38D7AC669 /* RootView.swift */; };
+		77844F2D4421A628BA6CA1B5 /* BatteryChargingInference.swift in Sources */ = {isa = PBXBuildFile; fileRef = 746BEB8CEEE5F6DF2DB6F67C /* BatteryChargingInference.swift */; };
+		24E93A462AD47C54DC232FA5 /* CoreBluetoothService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7AEFB2E702484721794FE16 /* CoreBluetoothService.swift */; };
+		ACE94ADF314295542CC5737E /* Buds2ProCommandBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 870806656401FF59AD2A53D1 /* Buds2ProCommandBuilder.swift */; };
+		6AEF345F3380C4482E48B3B6 /* Buds2ProStatusParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2F328278BCFDF209B0EA56B /* Buds2ProStatusParser.swift */; };
+		FAC7CB8DC09460A4E3573E20 /* CRC16XModem.swift in Sources */ = {isa = PBXBuildFile; fileRef = D439EB850AFAA7DFA563CCCD /* CRC16XModem.swift */; };
+		73A24DDA9A148B7501A618D9 /* GalaxyBudsUUIDs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51588A5AC724183578291376 /* GalaxyBudsUUIDs.swift */; };
+		A0DA765F664B61F9715B4615 /* SamsungAdvertisementParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCA79BA36EA0149530D9DB3A /* SamsungAdvertisementParser.swift */; };
+		FE0AD40DA473F80894ED8410 /* SamsungMessageID.swift in Sources */ = {isa = PBXBuildFile; fileRef = 257A6593A740F1115CD247B7 /* SamsungMessageID.swift */; };
+		B321C62751B2CD94DDCDF195 /* SamsungPacketCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75947B77BA3D2E87382BE780 /* SamsungPacketCodec.swift */; };
+		E5B52928863D3CCDE975173B /* HapticEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F789807341C95E1D30A4674A /* HapticEngine.swift */; };
+		403E5886AD98DA42AE868E8A /* LocalNotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC4E89CE7D8EDFBCD264A500 /* LocalNotificationService.swift */; };
+		38BAAD7F0DBAF9E9DD9A92B3 /* UserDefaultsSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E499E66241BDFB2A0128551E /* UserDefaultsSettingsStore.swift */; };
+		38D8E91C506D42CD9CD81263 /* GalaxyBudsIllustrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05BDCD5483E28C36D46BD007 /* GalaxyBudsIllustrationView.swift */; };
+		38A74F4D58079ED8C2A39A0D /* HairlineDivider.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9429AEEDE29CDEE69B363B /* HairlineDivider.swift */; };
+		09EAE668932EAD79E43C33B0 /* MonochromeStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D4CDCD01BC4BBA93E79FC3 /* MonochromeStyles.swift */; };
+		59FAFA285A4D162C5D7E4E46 /* MonochromeTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FF86FF7A3CEB2C8866CF1A0 /* MonochromeTheme.swift */; };
+		73B2A14AFB890D6A2572402D /* AppearanceMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33C398E75B5D0293668E75A2 /* AppearanceMode.swift */; };
+		A3DD782E8F9DF454C4F74223 /* BudsBatteryState.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFCC002924758577348E6CC /* BudsBatteryState.swift */; };
+		D090120D42847788224B5727 /* BudsControlState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AD144FAE67E079894001A9 /* BudsControlState.swift */; };
+		6C8F2A0D9387A72C51E3DA71 /* BudsDeviceInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D14BEC4564885C117E149B /* BudsDeviceInfo.swift */; };
+		DA066E606C9F4831D1CAC574 /* ConnectionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04588C46192441E8E9FA9377 /* ConnectionState.swift */; };
+		56A1C593BDA7548DD76CDAA0 /* DeviceLogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0C6DABA9761B771395421B /* DeviceLogEntry.swift */; };
+		B291563F2F40B4A69DF374B6 /* NotificationPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F069E9E4109AB82DF63A792 /* NotificationPreferences.swift */; };
+		D767236865AA9462F0B980B2 /* BudsBluetoothServiceProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 812E2301DCE9374E575EB60A /* BudsBluetoothServiceProtocol.swift */; };
+		C5E9E4A34B63CB3E73F513FD /* HapticFeedbackProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1061AD65E6EAC3BCBF9C9F3 /* HapticFeedbackProtocol.swift */; };
+		2A32C7547FB459513CF90CAA /* NotificationServiceProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C33B52ACFCD89A7E70B942F /* NotificationServiceProtocol.swift */; };
+		F9C0765F93ED6C9E8BFEF662 /* SettingsStoreProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2542A09122CCFF5B48554F /* SettingsStoreProtocol.swift */; };
+		980704E74AE942C1C3C07CA4 /* BudsSessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6D518700475424A5D0C7A37 /* BudsSessionViewModel.swift */; };
+		FD54D6B604358868B34B0A1B /* DeviceDiagnosticsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51095828B464A9BF89021C23 /* DeviceDiagnosticsViewModel.swift */; };
+		13575A4E8962C70B90708F60 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9D84331293E836D808A4D1 /* SettingsViewModel.swift */; };
+		FE6B4C05327840E8101BC21E /* ConnectionBottomSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB21CF3F86D97CF4FA3B192C /* ConnectionBottomSheet.swift */; };
+		C704B5E7725184B729F76AF3 /* ControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01CA70FBCA3F3250BAE45B7D /* ControlsView.swift */; };
+		7AA4DAE7600AC086314C5746 /* EqualizerSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB1F322A413C7D787E38348 /* EqualizerSectionView.swift */; };
+		FF4EBC2474AD7F06B77611A9 /* FindMyEarbudsSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30F37D340946ACEC0CE2DE2F /* FindMyEarbudsSectionView.swift */; };
+		94B7FF9754832DBB657A1717 /* TouchControlsSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEB597AB89148A32D9AAE038 /* TouchControlsSectionView.swift */; };
+		97E17B2D0CC924532CB3BEF0 /* DeviceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2F8594F9835EC4D2C9F7452 /* DeviceView.swift */; };
+		CC0504C45F208C94009F6748 /* SignalSparklineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFAEB14BF441A856758BFC0 /* SignalSparklineView.swift */; };
+		195CC2FFCC8BD6F56FBE8698 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EB2A24346D7115CE15C85CD /* HomeView.swift */; };
+		DBAAC7347D14BFB3F5B08B5C /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4794718FA51D5E952DFEB /* AboutView.swift */; };
+		8250832A5C4F2B767E3520D0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 752BABD413844005EEB13D53 /* SettingsView.swift */; };
+		539881740BD996C9C9D39C1F /* Buds2ProCommandBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B0E1714BE49264C7AD0F6F5 /* Buds2ProCommandBuilderTests.swift */; };
+		54525AA5D44AA3504D7E1F03 /* Buds2ProStatusParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A97406BD8565F57153B0A3FE /* Buds2ProStatusParserTests.swift */; };
+		43287164B0C7B415A0B46ACE /* BudsSessionViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1140D109F4D19555907BD1EB /* BudsSessionViewModelTests.swift */; };
+		6C09B86FB4D2BE1D77EFFD71 /* CRC16AndPacketCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5783C8AC8BC661B95AD9078B /* CRC16AndPacketCodecTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CCA557F4BDD4645737EAAA7A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D1FB402F1269BA7396DCA9CB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E3F7F248A4220E50A6D55528;
+			remoteInfo = GalaxyBudsControl;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		EB7F769B514A037D5082FE7A /* GalaxyBudsControl.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GalaxyBudsControl.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9094677B8C35B0E868621B0F /* GalaxyBudsControlTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GalaxyBudsControlTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		79AD10D375C9FBA2275FDA2D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		65B310EFAEF1E7B6E7B8B8D3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E7616B7CBD44D6854003E71E /* AppContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppContainer.swift; sourceTree = "<group>"; };
+		417F4227528BB1A15FCC9EDF /* GalaxyBudsControlApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalaxyBudsControlApp.swift; sourceTree = "<group>"; };
+		3780A5BE2C81A3E38D7AC669 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		746BEB8CEEE5F6DF2DB6F67C /* BatteryChargingInference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryChargingInference.swift; sourceTree = "<group>"; };
+		B7AEFB2E702484721794FE16 /* CoreBluetoothService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreBluetoothService.swift; sourceTree = "<group>"; };
+		870806656401FF59AD2A53D1 /* Buds2ProCommandBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buds2ProCommandBuilder.swift; sourceTree = "<group>"; };
+		C2F328278BCFDF209B0EA56B /* Buds2ProStatusParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buds2ProStatusParser.swift; sourceTree = "<group>"; };
+		D439EB850AFAA7DFA563CCCD /* CRC16XModem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRC16XModem.swift; sourceTree = "<group>"; };
+		51588A5AC724183578291376 /* GalaxyBudsUUIDs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalaxyBudsUUIDs.swift; sourceTree = "<group>"; };
+		DCA79BA36EA0149530D9DB3A /* SamsungAdvertisementParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamsungAdvertisementParser.swift; sourceTree = "<group>"; };
+		257A6593A740F1115CD247B7 /* SamsungMessageID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamsungMessageID.swift; sourceTree = "<group>"; };
+		75947B77BA3D2E87382BE780 /* SamsungPacketCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SamsungPacketCodec.swift; sourceTree = "<group>"; };
+		F789807341C95E1D30A4674A /* HapticEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticEngine.swift; sourceTree = "<group>"; };
+		BC4E89CE7D8EDFBCD264A500 /* LocalNotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNotificationService.swift; sourceTree = "<group>"; };
+		E499E66241BDFB2A0128551E /* UserDefaultsSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsSettingsStore.swift; sourceTree = "<group>"; };
+		05BDCD5483E28C36D46BD007 /* GalaxyBudsIllustrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GalaxyBudsIllustrationView.swift; sourceTree = "<group>"; };
+		CC9429AEEDE29CDEE69B363B /* HairlineDivider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HairlineDivider.swift; sourceTree = "<group>"; };
+		28D4CDCD01BC4BBA93E79FC3 /* MonochromeStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonochromeStyles.swift; sourceTree = "<group>"; };
+		4FF86FF7A3CEB2C8866CF1A0 /* MonochromeTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonochromeTheme.swift; sourceTree = "<group>"; };
+		33C398E75B5D0293668E75A2 /* AppearanceMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceMode.swift; sourceTree = "<group>"; };
+		CEFCC002924758577348E6CC /* BudsBatteryState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudsBatteryState.swift; sourceTree = "<group>"; };
+		27AD144FAE67E079894001A9 /* BudsControlState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudsControlState.swift; sourceTree = "<group>"; };
+		F0D14BEC4564885C117E149B /* BudsDeviceInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudsDeviceInfo.swift; sourceTree = "<group>"; };
+		04588C46192441E8E9FA9377 /* ConnectionState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionState.swift; sourceTree = "<group>"; };
+		5C0C6DABA9761B771395421B /* DeviceLogEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLogEntry.swift; sourceTree = "<group>"; };
+		8F069E9E4109AB82DF63A792 /* NotificationPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPreferences.swift; sourceTree = "<group>"; };
+		812E2301DCE9374E575EB60A /* BudsBluetoothServiceProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudsBluetoothServiceProtocol.swift; sourceTree = "<group>"; };
+		B1061AD65E6EAC3BCBF9C9F3 /* HapticFeedbackProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticFeedbackProtocol.swift; sourceTree = "<group>"; };
+		9C33B52ACFCD89A7E70B942F /* NotificationServiceProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationServiceProtocol.swift; sourceTree = "<group>"; };
+		FB2542A09122CCFF5B48554F /* SettingsStoreProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStoreProtocol.swift; sourceTree = "<group>"; };
+		E6D518700475424A5D0C7A37 /* BudsSessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudsSessionViewModel.swift; sourceTree = "<group>"; };
+		51095828B464A9BF89021C23 /* DeviceDiagnosticsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceDiagnosticsViewModel.swift; sourceTree = "<group>"; };
+		2F9D84331293E836D808A4D1 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
+		CB21CF3F86D97CF4FA3B192C /* ConnectionBottomSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionBottomSheet.swift; sourceTree = "<group>"; };
+		01CA70FBCA3F3250BAE45B7D /* ControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsView.swift; sourceTree = "<group>"; };
+		9CB1F322A413C7D787E38348 /* EqualizerSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EqualizerSectionView.swift; sourceTree = "<group>"; };
+		30F37D340946ACEC0CE2DE2F /* FindMyEarbudsSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindMyEarbudsSectionView.swift; sourceTree = "<group>"; };
+		DEB597AB89148A32D9AAE038 /* TouchControlsSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchControlsSectionView.swift; sourceTree = "<group>"; };
+		A2F8594F9835EC4D2C9F7452 /* DeviceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceView.swift; sourceTree = "<group>"; };
+		4EFAEB14BF441A856758BFC0 /* SignalSparklineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalSparklineView.swift; sourceTree = "<group>"; };
+		0EB2A24346D7115CE15C85CD /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		2FE4794718FA51D5E952DFEB /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		752BABD413844005EEB13D53 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		3B0E1714BE49264C7AD0F6F5 /* Buds2ProCommandBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buds2ProCommandBuilderTests.swift; sourceTree = "<group>"; };
+		A97406BD8565F57153B0A3FE /* Buds2ProStatusParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buds2ProStatusParserTests.swift; sourceTree = "<group>"; };
+		1140D109F4D19555907BD1EB /* BudsSessionViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudsSessionViewModelTests.swift; sourceTree = "<group>"; };
+		5783C8AC8BC661B95AD9078B /* CRC16AndPacketCodecTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CRC16AndPacketCodecTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B3AAD6490253F3E479F2399E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		35863035219222E92E409911 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		8DF547AD75BFFD09655F8266 = {
+			isa = PBXGroup;
+			children = (
+				6AADEBF3EBC5FBD6F9DDAE4E /* GalaxyBudsControl */,
+				5D25425FB37D57A0D8C99A79 /* GalaxyBudsControlTests */,
+				192043EC6F0337C818215876 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		192043EC6F0337C818215876 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EB7F769B514A037D5082FE7A /* GalaxyBudsControl.app */,
+				9094677B8C35B0E868621B0F /* GalaxyBudsControlTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		6AADEBF3EBC5FBD6F9DDAE4E /* GalaxyBudsControl */ = {
+			isa = PBXGroup;
+			children = (
+				79AD10D375C9FBA2275FDA2D /* Info.plist */,
+				421F9F71DA280416D051CC44 /* App */,
+				E767737EB9B6F50B049C95A0 /* Core */,
+				223ED680528E9B2CB2C2EF3E /* DesignSystem */,
+				CF3836A4B9AAA9C0F915F2E8 /* Domain */,
+				3784000F4C9781537C4B95A3 /* Resources */,
+				0C20778C4EA031C31F029A6D /* ViewModels */,
+				B7FBB0859825B8C80AB96EBF /* Views */,
+			);
+			path = GalaxyBudsControl;
+			sourceTree = "<group>";
+		};
+		5D25425FB37D57A0D8C99A79 /* GalaxyBudsControlTests */ = {
+			isa = PBXGroup;
+			children = (
+				3B0E1714BE49264C7AD0F6F5 /* Buds2ProCommandBuilderTests.swift */,
+				A97406BD8565F57153B0A3FE /* Buds2ProStatusParserTests.swift */,
+				1140D109F4D19555907BD1EB /* BudsSessionViewModelTests.swift */,
+				5783C8AC8BC661B95AD9078B /* CRC16AndPacketCodecTests.swift */,
+			);
+			path = GalaxyBudsControlTests;
+			sourceTree = "<group>";
+		};
+		421F9F71DA280416D051CC44 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				E7616B7CBD44D6854003E71E /* AppContainer.swift */,
+				417F4227528BB1A15FCC9EDF /* GalaxyBudsControlApp.swift */,
+				3780A5BE2C81A3E38D7AC669 /* RootView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		E767737EB9B6F50B049C95A0 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				1CA33CA579B31DDEF994B0F6 /* Bluetooth */,
+				9883BBF543A7558A0B73D82E /* Protocol */,
+				0EBC98095196B441A92368A4 /* Services */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		1CA33CA579B31DDEF994B0F6 /* Bluetooth */ = {
+			isa = PBXGroup;
+			children = (
+				746BEB8CEEE5F6DF2DB6F67C /* BatteryChargingInference.swift */,
+				B7AEFB2E702484721794FE16 /* CoreBluetoothService.swift */,
+			);
+			path = Bluetooth;
+			sourceTree = "<group>";
+		};
+		9883BBF543A7558A0B73D82E /* Protocol */ = {
+			isa = PBXGroup;
+			children = (
+				870806656401FF59AD2A53D1 /* Buds2ProCommandBuilder.swift */,
+				C2F328278BCFDF209B0EA56B /* Buds2ProStatusParser.swift */,
+				D439EB850AFAA7DFA563CCCD /* CRC16XModem.swift */,
+				51588A5AC724183578291376 /* GalaxyBudsUUIDs.swift */,
+				DCA79BA36EA0149530D9DB3A /* SamsungAdvertisementParser.swift */,
+				257A6593A740F1115CD247B7 /* SamsungMessageID.swift */,
+				75947B77BA3D2E87382BE780 /* SamsungPacketCodec.swift */,
+			);
+			path = Protocol;
+			sourceTree = "<group>";
+		};
+		0EBC98095196B441A92368A4 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				F789807341C95E1D30A4674A /* HapticEngine.swift */,
+				BC4E89CE7D8EDFBCD264A500 /* LocalNotificationService.swift */,
+				E499E66241BDFB2A0128551E /* UserDefaultsSettingsStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		223ED680528E9B2CB2C2EF3E /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				05BDCD5483E28C36D46BD007 /* GalaxyBudsIllustrationView.swift */,
+				CC9429AEEDE29CDEE69B363B /* HairlineDivider.swift */,
+				28D4CDCD01BC4BBA93E79FC3 /* MonochromeStyles.swift */,
+				4FF86FF7A3CEB2C8866CF1A0 /* MonochromeTheme.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		CF3836A4B9AAA9C0F915F2E8 /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				7A26E56FB96C488650EEAFF0 /* Models */,
+				1869413D5F56582329EBE28F /* Protocols */,
+			);
+			path = Domain;
+			sourceTree = "<group>";
+		};
+		7A26E56FB96C488650EEAFF0 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				33C398E75B5D0293668E75A2 /* AppearanceMode.swift */,
+				CEFCC002924758577348E6CC /* BudsBatteryState.swift */,
+				27AD144FAE67E079894001A9 /* BudsControlState.swift */,
+				F0D14BEC4564885C117E149B /* BudsDeviceInfo.swift */,
+				04588C46192441E8E9FA9377 /* ConnectionState.swift */,
+				5C0C6DABA9761B771395421B /* DeviceLogEntry.swift */,
+				8F069E9E4109AB82DF63A792 /* NotificationPreferences.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		1869413D5F56582329EBE28F /* Protocols */ = {
+			isa = PBXGroup;
+			children = (
+				812E2301DCE9374E575EB60A /* BudsBluetoothServiceProtocol.swift */,
+				B1061AD65E6EAC3BCBF9C9F3 /* HapticFeedbackProtocol.swift */,
+				9C33B52ACFCD89A7E70B942F /* NotificationServiceProtocol.swift */,
+				FB2542A09122CCFF5B48554F /* SettingsStoreProtocol.swift */,
+			);
+			path = Protocols;
+			sourceTree = "<group>";
+		};
+		3784000F4C9781537C4B95A3 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				65B310EFAEF1E7B6E7B8B8D3 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		0C20778C4EA031C31F029A6D /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				E6D518700475424A5D0C7A37 /* BudsSessionViewModel.swift */,
+				51095828B464A9BF89021C23 /* DeviceDiagnosticsViewModel.swift */,
+				2F9D84331293E836D808A4D1 /* SettingsViewModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		B7FBB0859825B8C80AB96EBF /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				634667AFEA00D227674A4DA7 /* Connection */,
+				92B618A0D8191999C48CFB89 /* Controls */,
+				0CD4C3B9ECC0116AD783EB60 /* Device */,
+				3D74986669B8B5310A571D9B /* Home */,
+				691A9A2B6154C644749C8C6F /* Settings */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		634667AFEA00D227674A4DA7 /* Connection */ = {
+			isa = PBXGroup;
+			children = (
+				CB21CF3F86D97CF4FA3B192C /* ConnectionBottomSheet.swift */,
+			);
+			path = Connection;
+			sourceTree = "<group>";
+		};
+		92B618A0D8191999C48CFB89 /* Controls */ = {
+			isa = PBXGroup;
+			children = (
+				01CA70FBCA3F3250BAE45B7D /* ControlsView.swift */,
+				9CB1F322A413C7D787E38348 /* EqualizerSectionView.swift */,
+				30F37D340946ACEC0CE2DE2F /* FindMyEarbudsSectionView.swift */,
+				DEB597AB89148A32D9AAE038 /* TouchControlsSectionView.swift */,
+			);
+			path = Controls;
+			sourceTree = "<group>";
+		};
+		0CD4C3B9ECC0116AD783EB60 /* Device */ = {
+			isa = PBXGroup;
+			children = (
+				A2F8594F9835EC4D2C9F7452 /* DeviceView.swift */,
+				4EFAEB14BF441A856758BFC0 /* SignalSparklineView.swift */,
+			);
+			path = Device;
+			sourceTree = "<group>";
+		};
+		3D74986669B8B5310A571D9B /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				0EB2A24346D7115CE15C85CD /* HomeView.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
+		691A9A2B6154C644749C8C6F /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				2FE4794718FA51D5E952DFEB /* AboutView.swift */,
+				752BABD413844005EEB13D53 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E3F7F248A4220E50A6D55528 /* GalaxyBudsControl */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 63CE8B734507159DFF38A549 /* Build configuration list for PBXNativeTarget "GalaxyBudsControl" */;
+			buildPhases = (
+				95ADC906AE48430390D5CA21 /* Sources */,
+				B3AAD6490253F3E479F2399E /* Frameworks */,
+				EB6181CCEDA78DF0374C3368 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GalaxyBudsControl;
+			productName = GalaxyBudsControl;
+			productReference = EB7F769B514A037D5082FE7A /* GalaxyBudsControl.app */;
+			productType = "com.apple.product-type.application";
+		};
+		31ECF3945BF59BF622734799 /* GalaxyBudsControlTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D5146A6C07BE491ABA2F3B3F /* Build configuration list for PBXNativeTarget "GalaxyBudsControlTests" */;
+			buildPhases = (
+				06DF2EB4AC72C6FD2EC1186C /* Sources */,
+				35863035219222E92E409911 /* Frameworks */,
+				C233EA6640EFA0BDA5CA4EED /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D0C9257A41191D43CEB30A91 /* PBXTargetDependency */,
+			);
+			name = GalaxyBudsControlTests;
+			productName = GalaxyBudsControlTests;
+			productReference = 9094677B8C35B0E868621B0F /* GalaxyBudsControlTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D1FB402F1269BA7396DCA9CB /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					E3F7F248A4220E50A6D55528 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					31ECF3945BF59BF622734799 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = E3F7F248A4220E50A6D55528;
+					};
+				};
+			};
+			buildConfigurationList = 63F98D8EB7B0442FC450DBA9 /* Build configuration list for PBXProject "GalaxyBudsControl" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 8DF547AD75BFFD09655F8266;
+			productRefGroup = 192043EC6F0337C818215876 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E3F7F248A4220E50A6D55528 /* GalaxyBudsControl */,
+				31ECF3945BF59BF622734799 /* GalaxyBudsControlTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EB6181CCEDA78DF0374C3368 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AEAE18D5CE689C0FBDB41534 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C233EA6640EFA0BDA5CA4EED /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		95ADC906AE48430390D5CA21 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C23C08B834DA88B303E25981 /* AppContainer.swift in Sources */,
+				56B52B8DD21F3E802BFAB7C3 /* GalaxyBudsControlApp.swift in Sources */,
+				A16190FC1DFD4672ACA93258 /* RootView.swift in Sources */,
+				77844F2D4421A628BA6CA1B5 /* BatteryChargingInference.swift in Sources */,
+				24E93A462AD47C54DC232FA5 /* CoreBluetoothService.swift in Sources */,
+				ACE94ADF314295542CC5737E /* Buds2ProCommandBuilder.swift in Sources */,
+				6AEF345F3380C4482E48B3B6 /* Buds2ProStatusParser.swift in Sources */,
+				FAC7CB8DC09460A4E3573E20 /* CRC16XModem.swift in Sources */,
+				73A24DDA9A148B7501A618D9 /* GalaxyBudsUUIDs.swift in Sources */,
+				A0DA765F664B61F9715B4615 /* SamsungAdvertisementParser.swift in Sources */,
+				FE0AD40DA473F80894ED8410 /* SamsungMessageID.swift in Sources */,
+				B321C62751B2CD94DDCDF195 /* SamsungPacketCodec.swift in Sources */,
+				E5B52928863D3CCDE975173B /* HapticEngine.swift in Sources */,
+				403E5886AD98DA42AE868E8A /* LocalNotificationService.swift in Sources */,
+				38BAAD7F0DBAF9E9DD9A92B3 /* UserDefaultsSettingsStore.swift in Sources */,
+				38D8E91C506D42CD9CD81263 /* GalaxyBudsIllustrationView.swift in Sources */,
+				38A74F4D58079ED8C2A39A0D /* HairlineDivider.swift in Sources */,
+				09EAE668932EAD79E43C33B0 /* MonochromeStyles.swift in Sources */,
+				59FAFA285A4D162C5D7E4E46 /* MonochromeTheme.swift in Sources */,
+				73B2A14AFB890D6A2572402D /* AppearanceMode.swift in Sources */,
+				A3DD782E8F9DF454C4F74223 /* BudsBatteryState.swift in Sources */,
+				D090120D42847788224B5727 /* BudsControlState.swift in Sources */,
+				6C8F2A0D9387A72C51E3DA71 /* BudsDeviceInfo.swift in Sources */,
+				DA066E606C9F4831D1CAC574 /* ConnectionState.swift in Sources */,
+				56A1C593BDA7548DD76CDAA0 /* DeviceLogEntry.swift in Sources */,
+				B291563F2F40B4A69DF374B6 /* NotificationPreferences.swift in Sources */,
+				D767236865AA9462F0B980B2 /* BudsBluetoothServiceProtocol.swift in Sources */,
+				C5E9E4A34B63CB3E73F513FD /* HapticFeedbackProtocol.swift in Sources */,
+				2A32C7547FB459513CF90CAA /* NotificationServiceProtocol.swift in Sources */,
+				F9C0765F93ED6C9E8BFEF662 /* SettingsStoreProtocol.swift in Sources */,
+				980704E74AE942C1C3C07CA4 /* BudsSessionViewModel.swift in Sources */,
+				FD54D6B604358868B34B0A1B /* DeviceDiagnosticsViewModel.swift in Sources */,
+				13575A4E8962C70B90708F60 /* SettingsViewModel.swift in Sources */,
+				FE6B4C05327840E8101BC21E /* ConnectionBottomSheet.swift in Sources */,
+				C704B5E7725184B729F76AF3 /* ControlsView.swift in Sources */,
+				7AA4DAE7600AC086314C5746 /* EqualizerSectionView.swift in Sources */,
+				FF4EBC2474AD7F06B77611A9 /* FindMyEarbudsSectionView.swift in Sources */,
+				94B7FF9754832DBB657A1717 /* TouchControlsSectionView.swift in Sources */,
+				97E17B2D0CC924532CB3BEF0 /* DeviceView.swift in Sources */,
+				CC0504C45F208C94009F6748 /* SignalSparklineView.swift in Sources */,
+				195CC2FFCC8BD6F56FBE8698 /* HomeView.swift in Sources */,
+				DBAAC7347D14BFB3F5B08B5C /* AboutView.swift in Sources */,
+				8250832A5C4F2B767E3520D0 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		06DF2EB4AC72C6FD2EC1186C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				539881740BD996C9C9D39C1F /* Buds2ProCommandBuilderTests.swift in Sources */,
+				54525AA5D44AA3504D7E1F03 /* Buds2ProStatusParserTests.swift in Sources */,
+				43287164B0C7B415A0B46ACE /* BudsSessionViewModelTests.swift in Sources */,
+				6C09B86FB4D2BE1D77EFFD71 /* CRC16AndPacketCodecTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D0C9257A41191D43CEB30A91 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E3F7F248A4220E50A6D55528 /* GalaxyBudsControl */;
+			targetProxy = CCA557F4BDD4645737EAAA7A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		4D11F5172C9DCD66A16A034B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		17CCF18DA0D883D8A4729882 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E545FC4A63CCF060555A3878 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GalaxyBudsControl/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.galaxybudscontrol.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5D9887752D18459B3FD3FDA8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = GalaxyBudsControl/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.galaxybudscontrol.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		1BB289C98DCE423CB257805A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.galaxybudscontrol.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GalaxyBudsControl.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GalaxyBudsControl";
+			};
+			name = Debug;
+		};
+		AF6426B2689ECBE80D4C4A4A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.galaxybudscontrol.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GalaxyBudsControl.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GalaxyBudsControl";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		63F98D8EB7B0442FC450DBA9 /* Build configuration list for PBXProject "GalaxyBudsControl" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D11F5172C9DCD66A16A034B /* Debug */,
+				17CCF18DA0D883D8A4729882 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		63CE8B734507159DFF38A549 /* Build configuration list for PBXNativeTarget "GalaxyBudsControl" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E545FC4A63CCF060555A3878 /* Debug */,
+				5D9887752D18459B3FD3FDA8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D5146A6C07BE491ABA2F3B3F /* Build configuration list for PBXNativeTarget "GalaxyBudsControlTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1BB289C98DCE423CB257805A /* Debug */,
+				AF6426B2689ECBE80D4C4A4A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D1FB402F1269BA7396DCA9CB /* Project object */;
+}

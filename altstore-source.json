@@ -1,0 +1,54 @@
+{
+  "name": "Galaxy Buds Control",
+  "subtitle": "Minimalist monochrome BLE controller for Samsung Galaxy Buds2 Pro",
+  "description": "Control your Samsung Galaxy Buds2 Pro (SM-R510) directly from iPhone using Bluetooth Low Energy. Designed with strict White and Black Apple-minimal aesthetics, an animated connection bottom sheet, live Left/Right/Case battery telemetry, ANC & Ambient controls, Voice Detect, 6-preset Equalizer, Touch Controls, Find My Earbuds, and live BLE diagnostics.",
+  "iconURL": "https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/GalaxyBudsControl/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
+  "website": "https://github.com/dokmenkaan-lab/galaxy-buds-control",
+  "tintColor": "#000000",
+  "nsfw": false,
+  "featuredApps": [
+    "com.galaxybudscontrol.app"
+  ],
+  "apps": [
+    {
+      "name": "Galaxy Buds Control",
+      "bundleIdentifier": "com.galaxybudscontrol.app",
+      "developerName": "dokmenkaan-lab",
+      "subtitle": "Native BLE controller for Samsung Galaxy Buds2 Pro",
+      "localizedDescription": "Native iOS SwiftUI companion for Samsung Galaxy Buds2 Pro (SM-R510) using direct Bluetooth Low Energy and exclusively public Apple APIs.\n\n• Pure White & Black monochrome design\n• Animated Galaxy Buds2 Pro connection bottom sheet\n• Live Left, Right & Case battery levels and charging state\n• Active Noise Cancellation, Ambient Sound & Voice Detect\n• 6 hardware Equalizer presets (Normal, Bass Boost, Soft, Dynamic, Clear, Treble Boost)\n• Full Touch Controls, Touch & Hold mapping, Find My Earbuds & confirmed Reset\n• Live RSSI signal graph, firmware info & exportable BLE logs\n• Local notifications for connect, disconnect, low battery & charging",
+      "iconURL": "https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/GalaxyBudsControl/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
+      "tintColor": "#000000",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.0",
+          "buildVersion": "1",
+          "date": "2026-12-27T19:35:00Z",
+          "localizedDescription": "Initial release of Galaxy Buds Control for Samsung Galaxy Buds2 Pro (SM-R510) with animated BLE connection sheet, monochrome White/Black themes, ANC/Ambient/Voice Detect, 6-preset Equalizer, Touch Controls, Find My Earbuds, live battery & RSSI diagnostics, and notifications.",
+          "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v1.0/GalaxyBudsControl.ipa",
+          "size": 0,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "Galaxy Buds Control uses Bluetooth Low Energy to discover, connect to, read live battery levels from, and control your Samsung Galaxy Buds2 Pro.",
+          "NSBluetoothPeripheralUsageDescription": "Galaxy Buds Control uses Bluetooth Low Energy to communicate directly with your Samsung Galaxy Buds2 Pro."
+        }
+      }
+    }
+  ],
+  "news": [
+    {
+      "title": "Galaxy Buds Control 1.0",
+      "identifier": "galaxy_buds_control_1_0",
+      "caption": "Native monochrome BLE controller for Samsung Galaxy Buds2 Pro is now available.",
+      "date": "2026-12-27T19:35:00Z",
+      "tintColor": "#000000",
+      "notify": false,
+      "url": "https://github.com/dokmenkaan-lab/galaxy-buds-control",
+      "appID": "com.galaxybudscontrol.app"
+    }
+  ]
+}
