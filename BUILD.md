@@ -70,7 +70,7 @@ cp -R build/GalaxyBudsControl.xcarchive/Products/Applications/GalaxyBudsControl.
 
 ## Option 3: Build Unsigned `.ipa` Automatically on GitHub Actions (No Mac Required)
 
-Push this repository to GitHub. The workflow at `.github/workflows/build-ipa.yml` runs on Apple Silicon `macos-15` runners, executes the full `GalaxyBudsControlTests` unit test suite on iOS Simulator, builds `build/GalaxyBudsControl.ipa`, and uploads **GalaxyBudsControl-IPA** as a downloadable workflow artifact.
+Push this repository to GitHub. The workflow at `.github/workflows/build-ipa.yml` runs on Apple Silicon `macos-latest` runners, executes the full `GalaxyBudsControlTests` unit test suite on iOS Simulator, builds `build/GalaxyBudsControl.ipa`, publishes Release `v1.0`, and updates `altstore-source.json` with the exact `.ipa` file size and download URL.
 
 ---
 
