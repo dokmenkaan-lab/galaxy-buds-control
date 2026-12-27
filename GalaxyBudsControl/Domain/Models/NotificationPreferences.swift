@@ -67,7 +67,7 @@ public enum BudsNotificationEvent: Sendable, Equatable {
             return "\(deviceName) Disconnected"
         case .lowBattery(let componentName, let percentage):
             return "Low Battery — \(componentName) (\(percentage)%)"
-        case .chargingStarted(let componentName, _):
+        case .chargingStarted:
             return "Charging Started"
         case .chargingCompleted(let componentName):
             return "\(componentName) Fully Charged"

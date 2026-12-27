@@ -394,14 +394,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
     private func handleDiscoveredPeripheral(
         _ peripheral: CBPeripheral,
-        advertisementData: [String: Any],
+        manufacturerData: Data?,
+        samsungServiceData: Data?,
+        advertisesSamsungService: Bool,
+        advertisedLocalName: String?,
         rssi: Int
     ) {
-        let manufacturerData = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
-        let serviceDataMap = advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data]
-        let samsungServiceData = serviceDataMap?[GalaxyBudsUUIDs.samsungControlService]
-        let advertisedServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
-        let localName = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name
+        let localName = advertisedLocalName ?? peripheral.name
 
         let parsedAdv = SamsungAdvertisementParser.parse(
             manufacturerData: manufacturerData,
@@ -409,7 +408,6 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             advertisedName: localName
         )
 
-        let advertisesSamsungService = advertisedServices.contains(GalaxyBudsUUIDs.samsungControlService)
         let isKnownID = discoveredPeripherals[peripheral.identifier] != nil || activePeripheral?.identifier == peripheral.identifier
 
         guard (parsedAdv?.isSamsungBuds == true) || advertisesSamsungService || isKnownID else {
@@ -851,9 +849,9 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
     }
 
     public nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restoredPeripheral = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first
         MainActor.assumeIsolated {
-            guard let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
-                  let peripheral = restored.first else { return }
+            guard let peripheral = restoredPeripheral else { return }
             discoveredPeripherals[peripheral.identifier] = peripheral
             activePeripheral = peripheral
             peripheral.delegate = self
@@ -872,9 +870,22 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
         advertisementData: [String: Any],
         rssi RSSI: NSNumber
     ) {
+        let manufacturerData = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
+        let serviceDataMap = advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data]
+        let samsungServiceData = serviceDataMap?[GalaxyBudsUUIDs.samsungControlService]
+        let advertisedServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+        let advertisesSamsungService = advertisedServices.contains(GalaxyBudsUUIDs.samsungControlService)
+        let advertisedLocalName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
         let rssiValue = RSSI.intValue
         MainActor.assumeIsolated {
-            handleDiscoveredPeripheral(peripheral, advertisementData: advertisementData, rssi: rssiValue)
+            handleDiscoveredPeripheral(
+                peripheral,
+                manufacturerData: manufacturerData,
+                samsungServiceData: samsungServiceData,
+                advertisesSamsungService: advertisesSamsungService,
+                advertisedLocalName: advertisedLocalName,
+                rssi: rssiValue
+            )
         }
     }
 
