@@ -23,10 +23,10 @@
         {
           "version": "2.1",
           "buildVersion": "3",
-          "date": "2026-12-28T20:00:00Z",
+          "date": "2026-12-28T20:05:29Z",
           "localizedDescription": "Major iOS BLE connection fix: prevents hanging on non-connectable Samsung 0x0075 battery beacons, continuously polls system-paired A7A473E9 and LE Audio peripherals (even when earbuds are renamed), adds a 12-second connection timeout & GATT watchdog, remembers both Left/Right LE Audio identities, and adds a 'Show All Nearby Devices' selector plus clear pairing guidance in the Connection Sheet.",
           "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.1/GalaxyBudsControl.ipa",
-          "size": 800000,
+          "size": 821399,
           "minOSVersion": "17.0"
         },
         {
@@ -62,7 +62,7 @@
       "title": "Galaxy Buds Control 2.1 — Connection Fix",
       "identifier": "galaxy_buds_control_2_1",
       "caption": "Fixes BLE connection hangs on non-connectable Samsung beacons, detects renamed paired earbuds, adds dual-bud identity memory & nearby device picker.",
-      "date": "2026-12-28T20:00:00Z",
+      "date": "2026-12-28T20:05:29Z",
       "tintColor": "#000000",
       "notify": false,
       "url": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",
