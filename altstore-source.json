@@ -23,10 +23,10 @@
         {
           "version": "2.0",
           "buildVersion": "2",
-          "date": "2026-12-28T19:00:00Z",
+          "date": "2026-12-28T19:45:04Z",
           "localizedDescription": "Full support for Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro. Adds Blade-Stem procedural artwork, Adaptive listening mode, 5-step ANC Strength & Ambient Sound, 9-band Custom Equalizer (63 Hz – 16 kHz), Siren Detect, Adaptive Volume, Pause Media When Removed, Pinch & Swipe gestures, Buds3 Pro Blade Lights, and manual Model Profile selector.",
           "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.0/GalaxyBudsControl.ipa",
-          "size": 750000,
+          "size": 791260,
           "minOSVersion": "17.0"
         },
         {
@@ -53,7 +53,7 @@
       "title": "Galaxy Buds Control 2.0 — All Models",
       "identifier": "galaxy_buds_control_2_0",
       "caption": "Now supporting Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro with Adaptive mode, 9-band EQ, and Blade Lights.",
-      "date": "2026-12-28T19:00:00Z",
+      "date": "2026-12-28T19:45:04Z",
       "tintColor": "#000000",
       "notify": false,
       "url": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",
