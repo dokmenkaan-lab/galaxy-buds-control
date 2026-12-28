@@ -23,7 +23,7 @@ permissions:
 jobs:
   build-and-release:
     name: Test, Build Unsigned IPA & Update AltStore Source
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout repository
