@@ -192,6 +192,85 @@ final class BudsSessionViewModelTests: XCTestCase {
 
         vm.stop()
     }
+
+    @MainActor
+    func testConnectableDeviceReplacesBroadcastPlaceholderAndFiltersNearbyDevices() async throws {
+        let bluetooth = FakeBluetoothService()
+        let store = InMemorySettingsStore()
+        let notifications = RecordingNotificationService()
+        let haptics = NoOpHaptics()
+
+        let vm = BudsSessionViewModel(
+            bluetoothService: bluetooth,
+            settingsStore: store,
+            notificationService: notifications,
+            haptics: haptics
+        )
+        vm.start()
+
+        let broadcastID = UUID()
+        let pairedID = UUID()
+        let genericID = UUID()
+
+        // 1. Non-connectable 0x0075 beacon arrives first
+        bluetooth.emit(.discoveredDeviceUpdated(DiscoveredBudsDevice(
+            id: broadcastID,
+            name: "Galaxy Buds3 Pro",
+            model: .buds3Pro,
+            rssi: -46,
+            colorName: "Silver",
+            isCaseLidOpen: true,
+            isSystemConnected: false,
+            isConnectable: false,
+            isConfirmedSamsung: true
+        )))
+
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(vm.activeCandidateDevice?.id, broadcastID)
+        XCTAssertEqual(vm.activeCandidateDevice?.isConnectable, false)
+
+        // 2. Real system-connected GATT peripheral arrives -> replaces placeholder and upgrades selection!
+        bluetooth.emit(.discoveredDeviceUpdated(DiscoveredBudsDevice(
+            id: pairedID,
+            name: "Kaan's Buds",
+            model: .buds3Pro,
+            rssi: -50,
+            isCaseLidOpen: true,
+            isSystemConnected: true,
+            isConnectable: true,
+            isConfirmedSamsung: true
+        )))
+
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(vm.discoveredDevices.count, 1)
+        XCTAssertEqual(vm.activeCandidateDevice?.id, pairedID)
+        XCTAssertEqual(vm.activeCandidateDevice?.isConnectable, true)
+
+        // 3. Generic nearby BLE device is ignored until Show All Nearby Devices is toggled on
+        let genericDevice = DiscoveredBudsDevice(
+            id: genericID,
+            name: "Custom Renamed Audio",
+            model: .buds2Pro,
+            rssi: -60,
+            isConnectable: true,
+            isConfirmedSamsung: false
+        )
+        bluetooth.emit(.discoveredDeviceUpdated(genericDevice))
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(vm.discoveredDevices.count, 1)
+
+        vm.setShowAllNearbyDevices(true)
+        XCTAssertTrue(bluetooth.includeAllNearbyDevices)
+        bluetooth.emit(.discoveredDeviceUpdated(genericDevice))
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(vm.discoveredDevices.count, 2)
+
+        vm.setShowAllNearbyDevices(false)
+        XCTAssertFalse(bluetooth.includeAllNearbyDevices)
+        XCTAssertEqual(vm.discoveredDevices.count, 1)
+
+        vm.stop()
+    }
 }
 
 // MARK: - Protocol Test Doubles
@@ -201,6 +280,7 @@ private final class FakeBluetoothService: BudsBluetoothServiceProtocol {
     let events: AsyncStream<BluetoothServiceEvent>
     private let continuation: AsyncStream<BluetoothServiceEvent>.Continuation
     var currentConnectionState: ConnectionState = .idle
+    var includeAllNearbyDevices: Bool = false
     var sentFrames: [(Data, String)] = []
 
     init() {
@@ -219,7 +299,7 @@ private final class FakeBluetoothService: BudsBluetoothServiceProtocol {
     func startScanning() {}
     func stopScanning() {}
     func connect(to peripheralID: UUID) {}
-    func attemptAutoReconnect(to peripheralID: UUID) {}
+    func attemptAutoReconnect(to peripheralIDs: [UUID]) {}
     func disconnect() {}
     func refreshRSSI() {}
     func refreshTelemetry() {}
@@ -235,9 +315,15 @@ private final class InMemorySettingsStore: SettingsStoreProtocol {
     var autoReconnectEnabled: Bool = true
     var notificationPreferences: NotificationPreferences = NotificationPreferences()
     var lastConnectedPeripheralID: UUID?
+    var knownPeripheralIDs: [UUID] = []
     var lastConnectedDeviceName: String?
     var lastConnectedModel: GalaxyBudsModel?
     private var controlStates: [UUID: BudsControlState] = [:]
+
+    func rememberPeripheralID(_ id: UUID) {
+        knownPeripheralIDs.removeAll { $0 == id }
+        knownPeripheralIDs.insert(id, at: 0)
+    }
 
     func loadControlState(for peripheralID: UUID) -> BudsControlState? {
         controlStates[peripheralID]
@@ -251,6 +337,7 @@ private final class InMemorySettingsStore: SettingsStoreProtocol {
         if let peripheralID {
             controlStates.removeValue(forKey: peripheralID)
         }
+        knownPeripheralIDs.removeAll()
         lastConnectedPeripheralID = nil
         lastConnectedDeviceName = nil
         lastConnectedModel = nil

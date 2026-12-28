@@ -20,6 +20,7 @@ public final class BudsSessionViewModel {
     public private(set) var discoveredDevices: [DiscoveredBudsDevice] = []
     public var selectedDiscoveryID: UUID?
     public var isConnectionSheetPresented: Bool = false
+    public private(set) var showAllNearbyDevices: Bool = false
 
     public private(set) var battery: BudsBatteryState = BudsBatteryState()
     public private(set) var controls: BudsControlState = BudsControlState()
@@ -62,7 +63,7 @@ public final class BudsSessionViewModel {
         if isConnected {
             return deviceInfo.model
         }
-        if let candidate = activeCandidateDevice {
+        if let candidate = activeCandidateDevice, candidate.isConfirmedSamsung {
             return candidate.model
         }
         return settingsStore.lastConnectedModel ?? deviceInfo.model
@@ -144,10 +145,10 @@ public final class BudsSessionViewModel {
             }
         }
 
-        if settingsStore.autoReconnectEnabled,
-           let lastID = settingsStore.lastConnectedPeripheralID {
+        let knownIDs = settingsStore.knownPeripheralIDs
+        if settingsStore.autoReconnectEnabled, !knownIDs.isEmpty {
             autoReconnectAttempted = true
-            bluetoothService.attemptAutoReconnect(to: lastID)
+            bluetoothService.attemptAutoReconnect(to: knownIDs)
         } else {
             bluetoothService.startScanning()
         }
@@ -158,11 +159,12 @@ public final class BudsSessionViewModel {
             bluetoothService.refreshTelemetry()
             return
         }
+        let knownIDs = settingsStore.knownPeripheralIDs
         if settingsStore.autoReconnectEnabled,
-           let lastID = settingsStore.lastConnectedPeripheralID,
+           !knownIDs.isEmpty,
            connectionState == .idle {
-            bluetoothService.attemptAutoReconnect(to: lastID)
-        } else if connectionState == .idle {
+            bluetoothService.attemptAutoReconnect(to: knownIDs)
+        } else if connectionState == .idle || connectionState == .discovered {
             bluetoothService.startScanning()
         }
     }
@@ -173,6 +175,22 @@ public final class BudsSessionViewModel {
         bannerDismissTask?.cancel()
         bannerDismissTask = nil
         bluetoothService.stopScanning()
+    }
+
+    /// Toggles showing all connectable nearby/system BLE peripherals so renamed earbuds can be selected manually.
+    public func setShowAllNearbyDevices(_ enabled: Bool) {
+        haptics.trigger(.selection)
+        showAllNearbyDevices = enabled
+        bluetoothService.includeAllNearbyDevices = enabled
+        if !enabled {
+            discoveredDevices.removeAll { !$0.isConfirmedSamsung }
+            if let selectedID = selectedDiscoveryID,
+               !discoveredDevices.contains(where: { $0.id == selectedID }) {
+                selectedDiscoveryID = discoveredDevices.first?.id
+            }
+        } else if !isConnected {
+            bluetoothService.startScanning()
+        }
     }
 
     /// Allows manually overriding the active Galaxy Buds model (useful for renamed earbuds before DIS loads).
@@ -193,6 +211,7 @@ public final class BudsSessionViewModel {
     public func presentConnectionSheet() {
         haptics.trigger(.lightImpact)
         sheetDismissCooldownUntil = nil
+        lastErrorMessage = nil
         isConnectionSheetPresented = true
         if !isConnected {
             bluetoothService.startScanning()
@@ -203,7 +222,7 @@ public final class BudsSessionViewModel {
         isConnectionSheetPresented = false
         if userCancelled {
             sheetDismissCooldownUntil = Date().addingTimeInterval(45)
-            if connectionState == .connecting || connectionState == .discoveringServices {
+            if connectionState == .connecting || connectionState == .discoveringServices || connectionState == .reconnecting {
                 bluetoothService.disconnect()
             }
         }
@@ -216,9 +235,10 @@ public final class BudsSessionViewModel {
     }
 
     public func connectToCandidate() {
+        lastErrorMessage = nil
         if let candidate = activeCandidateDevice {
             connect(to: candidate.id)
-        } else if let savedID = settingsStore.lastConnectedPeripheralID {
+        } else if let savedID = settingsStore.knownPeripheralIDs.first {
             connect(to: savedID)
         } else {
             bluetoothService.startScanning()
@@ -559,10 +579,10 @@ public final class BudsSessionViewModel {
         scheduleBannerClear()
     }
 
-    private func scheduleBannerClear() {
+    private func scheduleBannerClear(seconds: Int = 5) {
         bannerDismissTask?.cancel()
         bannerDismissTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             self?.lastErrorMessage = nil
             self?.lastStatusBanner = nil
@@ -591,6 +611,7 @@ public final class BudsSessionViewModel {
             clampControlStateForActiveModel()
             if let id = info.peripheralID {
                 settingsStore.lastConnectedPeripheralID = id
+                settingsStore.rememberPeripheralID(id)
                 settingsStore.lastConnectedDeviceName = info.name
             }
         case .inboundProtocolEvent(let protoEvent):
@@ -606,10 +627,12 @@ public final class BudsSessionViewModel {
 
         if newState == .connected && !previousState.isConnected {
             wasPreviouslyConnected = true
+            lastErrorMessage = nil
             haptics.trigger(.connectedSuccess)
             settingsStore.lastConnectedModel = deviceInfo.model
             if let id = deviceInfo.peripheralID {
                 settingsStore.lastConnectedPeripheralID = id
+                settingsStore.rememberPeripheralID(id)
                 settingsStore.lastConnectedDeviceName = deviceInfo.name
                 if let cached = settingsStore.loadControlState(for: id) {
                     controls = cached
@@ -633,15 +656,15 @@ public final class BudsSessionViewModel {
             }
             if settingsStore.autoReconnectEnabled,
                wasPreviouslyConnected,
-               let id = settingsStore.lastConnectedPeripheralID,
+               !settingsStore.knownPeripheralIDs.isEmpty,
                newState == .idle {
                 bluetoothService.startScanning()
-                appendLog(DeviceLogEntry(category: .bluetooth, message: "Scanning for automatic reconnection to \(id.uuidString)"))
+                appendLog(DeviceLogEntry(category: .bluetooth, message: "Scanning for automatic reconnection"))
             }
         } else if case .failed(let reason) = newState {
             haptics.trigger(.error)
             lastErrorMessage = reason
-            scheduleBannerClear()
+            scheduleBannerClear(seconds: 12)
             if autoReconnectAttempted {
                 autoReconnectAttempted = false
                 bluetoothService.startScanning()
@@ -650,6 +673,15 @@ public final class BudsSessionViewModel {
     }
 
     private func handleDiscoveredDevice(_ device: DiscoveredBudsDevice) {
+        if !showAllNearbyDevices && !device.isConfirmedSamsung {
+            return
+        }
+
+        // Remove stale broadcast-only placeholders once a real connectable Samsung peripheral is discovered.
+        if device.isConnectable && device.isConfirmedSamsung {
+            discoveredDevices.removeAll { !$0.isConnectable }
+        }
+
         if let index = discoveredDevices.firstIndex(where: { $0.id == device.id }) {
             discoveredDevices[index] = device
         } else {
@@ -657,13 +689,21 @@ public final class BudsSessionViewModel {
         }
 
         discoveredDevices.sort { lhs, rhs in
+            if lhs.isConnectable != rhs.isConnectable {
+                return lhs.isConnectable
+            }
+            if lhs.isConfirmedSamsung != rhs.isConfirmedSamsung {
+                return lhs.isConfirmedSamsung
+            }
             if lhs.isSystemConnected != rhs.isSystemConnected {
                 return lhs.isSystemConnected
             }
             return lhs.rssi > rhs.rssi
         }
 
-        if selectedDiscoveryID == nil {
+        // Always upgrade selection away from nil or a removed/non-connectable placeholder when a real device is found.
+        let currentSelection = selectedDiscoveryID.flatMap { id in discoveredDevices.first(where: { $0.id == id }) }
+        if currentSelection == nil || (currentSelection?.isConnectable == false && discoveredDevices.first?.isConnectable == true) {
             selectedDiscoveryID = discoveredDevices.first?.id
         }
 
@@ -672,7 +712,7 @@ public final class BudsSessionViewModel {
         }
 
         let inCooldown = sheetDismissCooldownUntil.map { Date() < $0 } ?? false
-        if !isConnected, !isConnectionSheetPresented, !inCooldown {
+        if !isConnected, !isConnectionSheetPresented, !inCooldown, device.isConfirmedSamsung {
             isConnectionSheetPresented = true
         }
     }

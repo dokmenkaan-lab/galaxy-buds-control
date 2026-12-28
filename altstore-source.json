@@ -21,9 +21,18 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.1",
+          "buildVersion": "3",
+          "date": "2026-12-28T20:00:00Z",
+          "localizedDescription": "Major iOS BLE connection fix: prevents hanging on non-connectable Samsung 0x0075 battery beacons, continuously polls system-paired A7A473E9 and LE Audio peripherals (even when earbuds are renamed), adds a 12-second connection timeout & GATT watchdog, remembers both Left/Right LE Audio identities, and adds a 'Show All Nearby Devices' selector plus clear pairing guidance in the Connection Sheet.",
+          "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.1/GalaxyBudsControl.ipa",
+          "size": 800000,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.0",
           "buildVersion": "2",
-          "date": "2026-12-28T19:45:04Z",
+          "date": "2026-12-28T19:45:17Z",
           "localizedDescription": "Full support for Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro. Adds Blade-Stem procedural artwork, Adaptive listening mode, 5-step ANC Strength & Ambient Sound, 9-band Custom Equalizer (63 Hz – 16 kHz), Siren Detect, Adaptive Volume, Pause Media When Removed, Pinch & Swipe gestures, Buds3 Pro Blade Lights, and manual Model Profile selector.",
           "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.0/GalaxyBudsControl.ipa",
           "size": 791260,
@@ -50,10 +59,20 @@
   ],
   "news": [
     {
+      "title": "Galaxy Buds Control 2.1 — Connection Fix",
+      "identifier": "galaxy_buds_control_2_1",
+      "caption": "Fixes BLE connection hangs on non-connectable Samsung beacons, detects renamed paired earbuds, adds dual-bud identity memory & nearby device picker.",
+      "date": "2026-12-28T20:00:00Z",
+      "tintColor": "#000000",
+      "notify": false,
+      "url": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",
+      "appID": "com.galaxybudscontrol.app"
+    },
+    {
       "title": "Galaxy Buds Control 2.0 — All Models",
       "identifier": "galaxy_buds_control_2_0",
       "caption": "Now supporting Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro with Adaptive mode, 9-band EQ, and Blade Lights.",
-      "date": "2026-12-28T19:45:04Z",
+      "date": "2026-12-28T19:45:17Z",
       "tintColor": "#000000",
       "notify": false,
       "url": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",

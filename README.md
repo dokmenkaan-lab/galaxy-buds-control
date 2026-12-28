@@ -4,7 +4,7 @@
 
 Website: **[dokmenkaan-lab.github.io/galaxy-buds-control](https://dokmenkaan-lab.github.io/galaxy-buds-control/)**  
 AltStore / SideStore / Feather Source: `https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json`  
-Latest IPA (`v2.0`): [Download `GalaxyBudsControl.ipa`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.0/GalaxyBudsControl.ipa)
+Latest IPA (`v2.1`): [Download `GalaxyBudsControl.ipa`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.1/GalaxyBudsControl.ipa)
 
 ---
 

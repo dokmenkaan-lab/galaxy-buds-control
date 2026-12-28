@@ -15,8 +15,12 @@ public protocol SettingsStoreProtocol: AnyObject {
     var autoReconnectEnabled: Bool { get set }
     var notificationPreferences: NotificationPreferences { get set }
     var lastConnectedPeripheralID: UUID? { get set }
+    var knownPeripheralIDs: [UUID] { get }
     var lastConnectedDeviceName: String? { get set }
     var lastConnectedModel: GalaxyBudsModel? { get set }
+
+    /// Records a peripheral UUID (left or right earbud LE identity) for automatic reconnection.
+    func rememberPeripheralID(_ id: UUID)
 
     /// Loads the last applied control state for a specific peripheral UUID.
     func loadControlState(for peripheralID: UUID) -> BudsControlState?

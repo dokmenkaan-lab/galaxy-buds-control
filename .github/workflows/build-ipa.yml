@@ -60,12 +60,12 @@ jobs:
           path: build/GalaxyBudsControl.ipa
           retention-days: 30
 
-      - name: Publish GitHub Release v2.0 & update altstore-source.json
+      - name: Publish GitHub Release v2.1 & update altstore-source.json
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v2.0"
+          TAG="v2.1"
           IPA_PATH="build/GalaxyBudsControl.ipa"
           DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/GalaxyBudsControl.ipa"
 
@@ -73,22 +73,22 @@ jobs:
             gh release upload "${TAG}" "${IPA_PATH}" --clobber
           else
             gh release create "${TAG}" "${IPA_PATH}" \
-              --title "Galaxy Buds Control 2.0" \
-              --notes "Native monochrome BLE controller for Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro. Unsigned IPA ready for AltStore, SideStore, and Feather."
+              --title "Galaxy Buds Control 2.1" \
+              --notes "Major CoreBluetooth BLE connection reliability fix: prevents hanging on non-connectable Samsung 0x0075 battery beacons, continuously polls system-paired A7A473E9 and LE Audio peripherals, adds 12-second connection timeout, dual-earbud identity memory, full GATT service discovery, and a Show All Nearby Devices picker for renamed earbuds."
           fi
 
           python3 scripts/update_altstore_source.py \
             --source altstore-source.json \
             --ipa "${IPA_PATH}" \
-            --version "2.0" \
-            --build-version "2" \
+            --version "2.1" \
+            --build-version "3" \
             --download-url "${DOWNLOAD_URL}"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add altstore-source.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update altstore-source.json with v2.0 IPA metadata [skip ci]"
+            git commit -m "chore: update altstore-source.json with v2.1 IPA metadata [skip ci]"
             git pull --rebase origin main
             git push origin HEAD:main
           fi

@@ -135,6 +135,8 @@ public struct DiscoveredBudsDevice: Identifiable, Sendable, Equatable {
     public var advertisedBattery: BudsBatteryState?
     public var isCaseLidOpen: Bool
     public var isSystemConnected: Bool
+    public var isConnectable: Bool
+    public var isConfirmedSamsung: Bool
     public var lastSeen: Date
 
     public init(
@@ -146,6 +148,8 @@ public struct DiscoveredBudsDevice: Identifiable, Sendable, Equatable {
         advertisedBattery: BudsBatteryState? = nil,
         isCaseLidOpen: Bool = false,
         isSystemConnected: Bool = false,
+        isConnectable: Bool = true,
+        isConfirmedSamsung: Bool = true,
         lastSeen: Date = Date()
     ) {
         self.id = id
@@ -156,6 +160,8 @@ public struct DiscoveredBudsDevice: Identifiable, Sendable, Equatable {
         self.advertisedBattery = advertisedBattery
         self.isCaseLidOpen = isCaseLidOpen
         self.isSystemConnected = isSystemConnected
+        self.isConnectable = isConnectable
+        self.isConfirmedSamsung = isConfirmedSamsung
         self.lastSeen = lastSeen
     }
 
@@ -165,6 +171,16 @@ public struct DiscoveredBudsDevice: Identifiable, Sendable, Equatable {
 
     public var formattedRSSI: String {
         rssi < 0 && rssi > -127 ? "\(rssi) dBm" : "—"
+    }
+
+    public var connectionReadinessLabel: String {
+        if isSystemConnected {
+            return "Paired & Ready"
+        }
+        if !isConnectable {
+            return "Broadcast Only"
+        }
+        return isConfirmedSamsung ? "BLE Ready" : "Nearby BLE"
     }
 }
 

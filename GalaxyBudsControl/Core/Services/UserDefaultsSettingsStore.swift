@@ -16,6 +16,7 @@ public final class UserDefaultsSettingsStore: SettingsStoreProtocol {
         static let autoReconnect = "gbc.autoReconnect"
         static let notificationPreferences = "gbc.notificationPreferences"
         static let lastPeripheralID = "gbc.lastPeripheralID"
+        static let knownPeripheralIDs = "gbc.knownPeripheralIDs"
         static let lastDeviceName = "gbc.lastDeviceName"
         static let lastModel = "gbc.lastModel"
         static let controlStatePrefix = "gbc.controlState."
@@ -77,10 +78,36 @@ public final class UserDefaultsSettingsStore: SettingsStoreProtocol {
         set {
             if let newValue {
                 defaults.set(newValue.uuidString, forKey: Keys.lastPeripheralID)
+                rememberPeripheralID(newValue)
             } else {
                 defaults.removeObject(forKey: Keys.lastPeripheralID)
             }
         }
+    }
+
+    public var knownPeripheralIDs: [UUID] {
+        var result: [UUID] = []
+        if let rawList = defaults.stringArray(forKey: Keys.knownPeripheralIDs) {
+            for str in rawList {
+                if let uuid = UUID(uuidString: str), !result.contains(uuid) {
+                    result.append(uuid)
+                }
+            }
+        }
+        if let last = lastConnectedPeripheralID, !result.contains(last) {
+            result.insert(last, at: 0)
+        }
+        return result
+    }
+
+    public func rememberPeripheralID(_ id: UUID) {
+        var list = defaults.stringArray(forKey: Keys.knownPeripheralIDs) ?? []
+        list.removeAll { $0 == id.uuidString }
+        list.insert(id.uuidString, at: 0)
+        if list.count > 6 {
+            list = Array(list.prefix(6))
+        }
+        defaults.set(list, forKey: Keys.knownPeripheralIDs)
     }
 
     public var lastConnectedDeviceName: String? {
@@ -127,9 +154,10 @@ public final class UserDefaultsSettingsStore: SettingsStoreProtocol {
         if let peripheralID {
             defaults.removeObject(forKey: Keys.controlStatePrefix + peripheralID.uuidString)
         }
-        if let lastID = lastConnectedPeripheralID {
-            defaults.removeObject(forKey: Keys.controlStatePrefix + lastID.uuidString)
+        for id in knownPeripheralIDs {
+            defaults.removeObject(forKey: Keys.controlStatePrefix + id.uuidString)
         }
+        defaults.removeObject(forKey: Keys.knownPeripheralIDs)
         lastConnectedPeripheralID = nil
         lastConnectedDeviceName = nil
     }

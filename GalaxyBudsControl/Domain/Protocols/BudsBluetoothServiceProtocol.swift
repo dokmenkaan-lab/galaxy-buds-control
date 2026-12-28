@@ -93,7 +93,10 @@ public protocol BudsBluetoothServiceProtocol: AnyObject {
     /// Current Bluetooth lifecycle state.
     var currentConnectionState: ConnectionState { get }
 
-    /// Starts scanning for nearby Galaxy Buds2 Pro advertisements and checks system-connected peripherals.
+    /// When enabled, surfaces all connectable nearby and system-connected BLE devices (for renamed earbuds).
+    var includeAllNearbyDevices: Bool { get set }
+
+    /// Starts scanning for nearby Galaxy Buds advertisements and polling system-connected peripherals.
     func startScanning()
 
     /// Stops active BLE scanning.
@@ -102,8 +105,8 @@ public protocol BudsBluetoothServiceProtocol: AnyObject {
     /// Connects to a discovered or remembered peripheral by CoreBluetooth identifier.
     func connect(to peripheralID: UUID)
 
-    /// Attempts automatic reconnection to a previously paired peripheral identifier.
-    func attemptAutoReconnect(to peripheralID: UUID)
+    /// Attempts automatic reconnection across all remembered earbud LE identities (left and right).
+    func attemptAutoReconnect(to peripheralIDs: [UUID])
 
     /// Cleanly cancels the active BLE connection.
     func disconnect()

@@ -3,7 +3,8 @@
 //  GalaxyBudsControl
 //
 //  Bluetooth GATT service, characteristic, and descriptor UUIDs for
-//  Samsung Galaxy Buds2 Pro (SM-R510) over CoreBluetooth BLE.
+//  Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro,
+//  Buds3 FE, Buds4, and Buds4 Pro over CoreBluetooth BLE.
 //
 
 import CoreBluetooth
@@ -13,13 +14,13 @@ import Foundation
 /// Uses computed `CBUUID` properties backed by immutable `String` constants
 /// to remain strictly Swift 6 concurrency-safe without non-Sendable globals.
 public enum GalaxyBudsUUIDs {
-    // MARK: - Samsung Private BLE Control Pipe (SM-R510)
+    // MARK: - Samsung Private BLE Control Pipe
 
-    /// Samsung vendor GATT service exposing the bidirectional serial data path over BLE.
+    /// Samsung vendor GATT service exposing the serial data path over BLE.
     public static let samsungControlServiceString = "A7A473E9-19C6-491B-AEA6-7EA92B8F043A"
-    /// Write characteristic (iPhone -> Galaxy Buds2 Pro) accepting framed `FD ... DD` packets.
+    /// Write characteristic (iPhone -> Galaxy Buds) accepting framed `FD ... DD` packets.
     public static let samsungWriteCharacteristicString = "A7A48311-19C6-491B-AEA6-7EA92B8F043A"
-    /// Notify characteristic (Galaxy Buds2 Pro -> iPhone) for optional inbound packets.
+    /// Notify characteristic (Galaxy Buds -> iPhone) for optional inbound packets.
     public static let samsungNotifyCharacteristicString = "A7A48322-19C6-491B-AEA6-7EA92B8F043A"
 
     public static var samsungControlService: CBUUID {
@@ -104,38 +105,60 @@ public enum GalaxyBudsUUIDs {
         CBUUID(string: manufacturerNameCharacteristicString)
     }
 
-    // MARK: - Supplementary LE Audio Services (Discovery & Connected Peripheral Retrieval)
+    // MARK: - LE Audio & Coordinated Set Services (Buds2 Pro / Buds3 / Buds4)
 
     public static let volumeControlServiceString = "1844"
     public static let coordinatedSetServiceString = "1846"
+    public static let microphoneControlServiceString = "184D"
+    public static let audioStreamControlServiceString = "184E"
+    public static let broadcastAudioScanServiceString = "184F"
+    public static let publishedAudioCapabilitiesServiceString = "1850"
+    public static let commonAudioServiceString = "1853"
 
-    public static var volumeControlService: CBUUID {
-        CBUUID(string: volumeControlServiceString)
-    }
+    public static var volumeControlService: CBUUID { CBUUID(string: volumeControlServiceString) }
+    public static var coordinatedSetService: CBUUID { CBUUID(string: coordinatedSetServiceString) }
+    public static var microphoneControlService: CBUUID { CBUUID(string: microphoneControlServiceString) }
+    public static var audioStreamControlService: CBUUID { CBUUID(string: audioStreamControlServiceString) }
+    public static var broadcastAudioScanService: CBUUID { CBUUID(string: broadcastAudioScanServiceString) }
+    public static var publishedAudioCapabilitiesService: CBUUID { CBUUID(string: publishedAudioCapabilitiesServiceString) }
+    public static var commonAudioService: CBUUID { CBUUID(string: commonAudioServiceString) }
 
-    public static var coordinatedSetService: CBUUID {
-        CBUUID(string: coordinatedSetServiceString)
-    }
-
-    /// Services queried via `CBCentralManager.retrieveConnectedPeripherals(withServices:)`
-    /// to locate Galaxy Buds2 Pro that are already paired in iOS Bluetooth settings.
-    public static var retrievalServices: [CBUUID] {
+    public static var leAudioServices: Set<CBUUID> {
         [
-            samsungControlService,
-            batteryService,
-            deviceInformationService,
+            volumeControlService,
             coordinatedSetService,
-            volumeControlService
+            microphoneControlService,
+            audioStreamControlService,
+            broadcastAudioScanService,
+            publishedAudioCapabilitiesService,
+            commonAudioService
         ]
     }
 
-    /// Services discovered immediately after a peripheral connects.
-    public static var discoveryServices: [CBUUID] {
+    /// Primary Samsung GATT query: ANY peripheral returned by `retrieveConnectedPeripherals`
+    /// for this UUID is unconditionally a Samsung Galaxy Buds peripheral (even if renamed).
+    public static var samsungPrimaryRetrievalServices: [CBUUID] {
+        [samsungControlService]
+    }
+
+    /// Secondary LE Audio and standard GATT services queried via `retrieveConnectedPeripherals`
+    /// to locate paired Galaxy Buds across all iOS versions and firmware builds.
+    public static var secondaryRetrievalServices: [CBUUID] {
         [
-            samsungControlService,
+            coordinatedSetService,
+            volumeControlService,
+            audioStreamControlService,
+            broadcastAudioScanService,
+            publishedAudioCapabilitiesService,
+            microphoneControlService,
+            commonAudioService,
             batteryService,
-            deviceInformationService,
-            volumeControlService
+            deviceInformationService
         ]
+    }
+
+    /// Combined retrieval service list.
+    public static var retrievalServices: [CBUUID] {
+        samsungPrimaryRetrievalServices + secondaryRetrievalServices
     }
 }

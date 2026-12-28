@@ -8,8 +8,8 @@
 
 import SwiftUI
 
-/// Custom spring-animated bottom sheet for Galaxy Buds2 Pro discovery, connection,
-/// live battery telemetry, and immediate ANC control reveal.
+/// Custom spring-animated bottom sheet for Galaxy Buds discovery, connection,
+/// live battery telemetry, nearby device selection, and immediate ANC control reveal.
 public struct ConnectionBottomSheet: View {
     @Environment(\.monochromePalette) private var palette
     private let session: BudsSessionViewModel
@@ -64,9 +64,9 @@ public struct ConnectionBottomSheet: View {
                 .fill(palette.hairline)
                 .frame(width: 38, height: 4.5)
                 .padding(.top, 12)
-                .padding(.bottom, 18)
+                .padding(.bottom, 16)
 
-            // Header: Device Name + Connected Checkmark / Signal Status
+            // Header: Device Name + Connected Checkmark / Signal & Readiness Status
             headerSection
                 .padding(.horizontal, LayoutMetrics.horizontalPadding)
 
@@ -79,12 +79,24 @@ public struct ConnectionBottomSheet: View {
                     hasBladeLight: session.capabilities.supportsBladeLights
                 )
             )
-            .padding(.top, 12)
-            .padding(.bottom, 8)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
 
             // Battery Strip (Left / Right / Case)
             batteryStrip
-                .padding(.top, 8)
+                .padding(.top, 6)
+
+            // Actionable Error / Pairing Hint Banner (unboxed clean typography)
+            if !session.isConnected, let notice = connectionNoticeText {
+                Text(notice)
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                    .padding(.top, 14)
+                    .transition(.opacity)
+            }
 
             // Connected State: Smoothly reveal ANC / Listening Mode controls
             if session.isConnected {
@@ -118,15 +130,31 @@ public struct ConnectionBottomSheet: View {
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
                 }
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
-            } else if session.discoveredDevices.count > 1 {
+            } else if session.discoveredDevices.count > 1 || (session.showAllNearbyDevices && !session.discoveredDevices.isEmpty) {
                 nearbySelectorList
                     .padding(.top, 14)
+            }
+
+            // Subtle unboxed toggle to reveal renamed or unfiltered nearby BLE devices
+            if !session.isConnected {
+                Button {
+                    withAnimation(Motion.controlSpring) {
+                        session.setShowAllNearbyDevices(!session.showAllNearbyDevices)
+                    }
+                } label: {
+                    Text(session.showAllNearbyDevices ? "Show Galaxy Buds Only" : "Renamed earbuds? Show All Nearby Devices")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.secondary)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 12)
             }
 
             // Action Buttons (Connect / Cancel or Done / Disconnect)
             actionFooter
                 .padding(.horizontal, LayoutMetrics.horizontalPadding)
-                .padding(.top, 24)
+                .padding(.top, 16)
                 .padding(.bottom, 26)
         }
         .frame(maxWidth: .infinity)
@@ -153,6 +181,7 @@ public struct ConnectionBottomSheet: View {
         )
         .animation(Motion.sheetSpring, value: session.isConnected)
         .animation(Motion.sheetSpring, value: session.connectionState)
+        .animation(Motion.controlSpring, value: session.lastErrorMessage)
     }
 
     // MARK: - Header
@@ -189,7 +218,7 @@ public struct ConnectionBottomSheet: View {
                 HStack(spacing: 8) {
                     if let candidate = session.activeCandidateDevice {
                         SignalBarsView(quality: candidate.signalQuality)
-                        Text("\(candidate.formattedRSSI) · \(candidate.signalQuality.title)")
+                        Text("\(candidate.connectionReadinessLabel) · \(candidate.formattedRSSI)")
                             .font(.system(size: 14, weight: .regular))
                             .foregroundStyle(palette.secondary)
                             .monospacedDigit()
@@ -207,6 +236,24 @@ public struct ConnectionBottomSheet: View {
                     }
                 }
             }
+        }
+    }
+
+    private var connectionNoticeText: String? {
+        if let err = session.lastErrorMessage, !err.isEmpty {
+            return err
+        }
+        switch session.connectionState {
+        case .bluetoothOff, .unauthorized, .unsupported:
+            return session.connectionState.detailMessage
+        default:
+            if let candidate = session.activeCandidateDevice, !candidate.isConnectable {
+                return "Battery broadcast detected. Pair your earbuds in iOS Settings → Bluetooth (or open the case / put them in Pairing Mode) to enable full BLE controls."
+            }
+            if session.activeCandidateDevice == nil && session.connectionState == .scanning {
+                return "Pair your Galaxy Buds in iOS Settings → Bluetooth first, then open the case or wear an earbud."
+            }
+            return nil
         }
     }
 
@@ -263,44 +310,58 @@ public struct ConnectionBottomSheet: View {
     // MARK: - Multiple Nearby Devices Selector
 
     private var nearbySelectorList: some View {
-        VStack(spacing: 0) {
-            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
-
-            ForEach(session.discoveredDevices.prefix(3)) { device in
-                let isSelected = device.id == session.activeCandidateDevice?.id
-                Button {
-                    session.selectedDiscoveryID = device.id
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 18, weight: .regular))
-                            .foregroundStyle(isSelected ? palette.primary : palette.tertiary)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(device.name)
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(palette.primary)
-                            Text(device.colorName.map { "\(device.model.modelNumber) · \($0)" } ?? device.model.modelNumber)
-                                .font(.system(size: 12))
-                                .foregroundStyle(palette.secondary)
-                        }
-
-                        Spacer()
-
-                        SignalBarsView(quality: device.signalQuality)
-                        Text(device.formattedRSSI)
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.secondary)
-                            .monospacedDigit()
-                    }
-                    .padding(.horizontal, LayoutMetrics.horizontalPadding)
-                    .padding(.vertical, 12)
-                }
-                .buttonStyle(MonochromeRowButtonStyle())
-
+        ScrollView {
+            VStack(spacing: 0) {
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
+
+                ForEach(session.discoveredDevices.prefix(6)) { device in
+                    let isSelected = device.id == session.activeCandidateDevice?.id
+                    Button {
+                        session.selectedDiscoveryID = device.id
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size: 18, weight: .regular))
+                                .foregroundStyle(isSelected ? palette.primary : palette.tertiary)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(device.name)
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(palette.primary)
+                                    .lineLimit(1)
+                                Text(deviceSubtitle(device))
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(palette.secondary)
+                                    .lineLimit(1)
+                            }
+
+                            Spacer()
+
+                            SignalBarsView(quality: device.signalQuality)
+                            Text(device.formattedRSSI)
+                                .font(.system(size: 13))
+                                .foregroundStyle(palette.secondary)
+                                .monospacedDigit()
+                        }
+                        .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                        .padding(.vertical, 11)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(MonochromeRowButtonStyle())
+
+                    HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
+                }
             }
         }
+        .frame(maxHeight: 196)
+    }
+
+    private func deviceSubtitle(_ device: DiscoveredBudsDevice) -> String {
+        if !device.isConfirmedSamsung {
+            return device.connectionReadinessLabel
+        }
+        let base = device.colorName.map { "\(device.model.modelNumber) · \($0)" } ?? device.model.modelNumber
+        return "\(base) · \(device.connectionReadinessLabel)"
     }
 
     // MARK: - Action Buttons
@@ -335,7 +396,7 @@ public struct ConnectionBottomSheet: View {
                     }
                 }
                 .buttonStyle(MonochromePrimaryButtonStyle())
-                .disabled(isConnecting || (session.activeCandidateDevice == nil && session.connectionState == .bluetoothOff))
+                .disabled(isConnecting || session.connectionState == .bluetoothOff || session.connectionState == .unauthorized)
 
                 Button("Cancel") {
                     dismissSheet(userCancelled: true)
@@ -354,7 +415,10 @@ public struct ConnectionBottomSheet: View {
         case .reconnecting:
             return "Reconnecting…"
         default:
-            return session.activeCandidateDevice != nil ? "Connect" : "Scan Again"
+            if let candidate = session.activeCandidateDevice {
+                return candidate.isConnectable ? "Connect" : "Retry Paired Connection"
+            }
+            return "Scan Again"
         }
     }
 
