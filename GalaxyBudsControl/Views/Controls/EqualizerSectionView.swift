@@ -2,8 +2,9 @@
 //  EqualizerSectionView.swift
 //  GalaxyBudsControl
 //
-//  Minimalist monochrome Equalizer selector supporting all six Galaxy Buds2 Pro
-//  hardware DSP presets with a subtle hairline frequency contour curve.
+//  Minimalist monochrome Equalizer selector supporting all six hardware DSP
+//  presets across every Galaxy Buds generation, plus a 9-band Custom Equalizer
+//  (63 Hz – 16 kHz, 0x89) on Galaxy Buds3 and Buds4 families.
 //
 
 import SwiftUI
@@ -17,19 +18,25 @@ public struct EqualizerSectionView: View {
     }
 
     public var body: some View {
+        let presets = session.capabilities.supportedEqualizerPresets
+        let activePreset = presets.contains(session.controls.equalizerPreset)
+            ? session.controls.equalizerPreset
+            : .normal
+
         VStack(alignment: .leading, spacing: 0) {
             MinimalSectionHeader(
                 "Equalizer",
-                trailing: session.controls.equalizerPreset.title
+                trailing: activePreset.title
             )
 
             // Subtle monochrome frequency contour wave preview
             VStack(alignment: .leading, spacing: 8) {
-                EqualizerContourView(points: session.controls.equalizerPreset.contourProfile)
+                EqualizerContourView(points: activeContourPoints(for: activePreset))
                     .frame(height: 54)
-                    .animation(Motion.controlSpring, value: session.controls.equalizerPreset)
+                    .animation(Motion.controlSpring, value: activePreset)
+                    .animation(Motion.controlSpring, value: session.controls.customEqualizerBands)
 
-                Text(session.controls.equalizerPreset.summary)
+                Text(activePreset.summary)
                     .font(.system(size: 13))
                     .foregroundStyle(palette.secondary)
             }
@@ -38,9 +45,9 @@ public struct EqualizerSectionView: View {
 
             HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
-            // Full-width hairline list of all 6 Galaxy Buds2 Pro presets
-            ForEach(EqualizerPreset.allCases) { preset in
-                let isSelected = session.controls.equalizerPreset == preset
+            // Full-width hairline list of supported presets
+            ForEach(presets) { preset in
+                let isSelected = activePreset == preset
 
                 Button {
                     session.setEqualizerPreset(preset)
@@ -66,12 +73,91 @@ public struct EqualizerSectionView: View {
                 .buttonStyle(MonochromeRowButtonStyle())
                 .disabled(!session.canSendCommands)
 
-                if preset != EqualizerPreset.allCases.last {
+                if preset != presets.last {
                     HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
                 }
             }
+
+            // 9-band Custom Equalizer sliders for Buds3 / Buds3 Pro / Buds3 FE / Buds4 / Buds4 Pro
+            if session.capabilities.supportsCustomEqualizer && activePreset == .custom {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                customEqualizerSliders
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .opacity(session.canSendCommands ? 1.0 : 0.45)
+        .animation(Motion.controlSpring, value: activePreset)
+    }
+
+    // MARK: - 9-Band Custom Curve
+
+    private var customEqualizerSliders: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("9-Band Curve")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(palette.secondary)
+                Spacer()
+                Button("Flat") {
+                    session.resetCustomEqualizer()
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.primary)
+                .disabled(!session.canSendCommands)
+            }
+            .padding(.top, 14)
+
+            ForEach(0..<EqualizerPreset.customBandLabels.count, id: \.self) { index in
+                let gain = index < session.controls.customEqualizerBands.count
+                    ? session.controls.customEqualizerBands[index]
+                    : 0
+
+                HStack(spacing: 12) {
+                    Text(EqualizerPreset.customBandLabels[index])
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundStyle(palette.secondary)
+                        .frame(width: 34, alignment: .leading)
+
+                    Slider(
+                        value: Binding(
+                            get: { Double(gain) },
+                            set: { newValue in
+                                let rounded = Int(newValue.rounded())
+                                if rounded != gain {
+                                    session.setCustomEqualizerBand(index: index, value: rounded)
+                                }
+                            }
+                        ),
+                        in: -10...10,
+                        step: 1
+                    )
+                    .tint(palette.primary)
+                    .disabled(!session.canSendCommands)
+
+                    Text(formattedGain(gain))
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundStyle(palette.primary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+            }
+        }
+        .padding(.horizontal, LayoutMetrics.horizontalPadding)
+        .padding(.bottom, 8)
+    }
+
+    private func activeContourPoints(for preset: EqualizerPreset) -> [Double] {
+        guard preset == .custom else {
+            return preset.contourProfile
+        }
+        return session.controls.customEqualizerBands.map { gain in
+            let clamped = min(max(gain, -10), 10)
+            return (Double(clamped) + 10.0) / 20.0
+        }
+    }
+
+    private func formattedGain(_ gain: Int) -> String {
+        if gain > 0 { return "+\(gain) dB" }
+        return "\(gain) dB"
     }
 }
 

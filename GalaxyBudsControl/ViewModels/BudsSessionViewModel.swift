@@ -3,8 +3,9 @@
 //  GalaxyBudsControl
 //
 //  Central MVVM session coordinator managing BLE lifecycle, automatic discovery,
-//  the animated connection popup, live battery/RSSI telemetry, all Galaxy Buds2 Pro
-//  controls, and UserNotifications event dispatch.
+//  multi-model support (Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3,
+//  Buds3 Pro, Buds3 FE, Buds4, Buds4 Pro), live battery/RSSI telemetry,
+//  all supported controls, and UserNotifications dispatch.
 //
 
 import Foundation
@@ -56,6 +57,21 @@ public final class BudsSessionViewModel {
         connectionState.isConnected
     }
 
+    /// Active Galaxy Buds model governing artwork form factor, wire payloads, and feature availability.
+    public var activeModel: GalaxyBudsModel {
+        if isConnected {
+            return deviceInfo.model
+        }
+        if let candidate = activeCandidateDevice {
+            return candidate.model
+        }
+        return settingsStore.lastConnectedModel ?? deviceInfo.model
+    }
+
+    public var capabilities: BudsModelCapabilities {
+        activeModel.capabilities
+    }
+
     public var signalQuality: SignalQuality {
         SignalQuality(rssi: currentRSSI ?? activeCandidateDevice?.rssi)
     }
@@ -67,10 +83,10 @@ public final class BudsSessionViewModel {
         if let candidate = activeCandidateDevice {
             return candidate.name
         }
-        return settingsStore.lastConnectedDeviceName ?? "Galaxy Buds2 Pro"
+        return settingsStore.lastConnectedDeviceName ?? activeModel.displayName
     }
 
-    /// Primary discovered Galaxy Buds2 Pro device highlighted in the connection bottom sheet.
+    /// Primary discovered Galaxy Buds device highlighted in the connection bottom sheet.
     public var activeCandidateDevice: DiscoveredBudsDevice? {
         if let selectedDiscoveryID,
            let match = discoveredDevices.first(where: { $0.id == selectedDiscoveryID }) {
@@ -97,19 +113,23 @@ public final class BudsSessionViewModel {
         self.notificationService = notificationService
         self.haptics = haptics
 
+        if let savedModel = settingsStore.lastConnectedModel {
+            self.deviceInfo.model = savedModel
+            self.deviceInfo.modelNumber = savedModel.modelNumber
+        }
         if let savedID = settingsStore.lastConnectedPeripheralID,
            let savedControls = settingsStore.loadControlState(for: savedID) {
             self.controls = savedControls
         }
         if let savedName = settingsStore.lastConnectedDeviceName {
             self.deviceInfo.name = savedName
+        } else {
+            self.deviceInfo.name = self.deviceInfo.model.displayName
         }
     }
 
     // MARK: - Lifecycle
 
-    /// Begins observing the BLE event stream, restores remembered peripheral connection
-    /// when Auto Reconnect is enabled, and initiates passive discovery.
     public func start() {
         guard !hasStarted else { return }
         hasStarted = true
@@ -133,7 +153,6 @@ public final class BudsSessionViewModel {
         }
     }
 
-    /// Called when the application returns to the foreground.
     public func handleSceneDidBecomeActive() {
         if isConnected {
             bluetoothService.refreshTelemetry()
@@ -148,13 +167,25 @@ public final class BudsSessionViewModel {
         }
     }
 
-    /// Cancels active background tasks cleanly (for tests or teardown).
     public func stop() {
         eventStreamTask?.cancel()
         eventStreamTask = nil
         bannerDismissTask?.cancel()
         bannerDismissTask = nil
         bluetoothService.stopScanning()
+    }
+
+    /// Allows manually overriding the active Galaxy Buds model (useful for renamed earbuds before DIS loads).
+    public func selectModelOverride(_ model: GalaxyBudsModel) {
+        haptics.trigger(.selection)
+        deviceInfo.model = model
+        deviceInfo.modelNumber = model.modelNumber
+        if !isConnected {
+            deviceInfo.name = model.displayName
+        }
+        settingsStore.lastConnectedModel = model
+        clampControlStateForActiveModel()
+        appendLog(DeviceLogEntry(category: .system, message: "Selected model profile: \(model.displayName) (\(model.modelNumber))"))
     }
 
     // MARK: - Connection Sheet & BLE Session Actions
@@ -171,7 +202,6 @@ public final class BudsSessionViewModel {
     public func dismissConnectionSheet(userCancelled: Bool) {
         isConnectionSheetPresented = false
         if userCancelled {
-            // Avoid re-popping on the very next advertisement burst when user intentionally cancels.
             sheetDismissCooldownUntil = Date().addingTimeInterval(45)
             if connectionState == .connecting || connectionState == .discoveringServices {
                 bluetoothService.disconnect()
@@ -223,9 +253,10 @@ public final class BudsSessionViewModel {
         logs.removeAll()
     }
 
-    // MARK: - Galaxy Buds2 Pro Audio & Noise Controls
+    // MARK: - Noise Control, Ambient & Smart Audio
 
     public func setListeningMode(_ mode: ListeningMode) {
+        guard capabilities.supportedListeningModes.contains(mode) else { return }
         guard controls.listeningMode != mode || !controls.isSyncedFromHardware else { return }
         haptics.trigger(.selection)
         let frame = Buds2ProCommandBuilder.setListeningMode(mode)
@@ -234,9 +265,20 @@ public final class BudsSessionViewModel {
         }
     }
 
+    public func setANCStrength(_ level: Int) {
+        guard capabilities.supportsANCStrength else { return }
+        haptics.trigger(.selection)
+        let maxLevel = max(capabilities.ancStrengthSteps - 1, 1)
+        let clamped = min(max(level, 0), maxLevel)
+        let frame = Buds2ProCommandBuilder.setANCStrength(clamped, model: activeModel)
+        dispatchControlCommand(frame, description: "Set ANC Strength -> \(clamped + 1)/\(capabilities.ancStrengthSteps)") {
+            controls.ancStrength = clamped
+        }
+    }
+
     public func setANCWithOneEarbud(_ enabled: Bool) {
         haptics.trigger(.selection)
-        let frame = Buds2ProCommandBuilder.setANCWithOneEarbud(enabled)
+        let frame = Buds2ProCommandBuilder.setANCWithOneEarbud(enabled, model: activeModel)
         dispatchControlCommand(frame, description: "ANC With One Earbud -> \(enabled ? "On" : "Off")") {
             controls.ancWithOneEarbud = enabled
         }
@@ -244,13 +286,14 @@ public final class BudsSessionViewModel {
 
     public func setAmbientVolume(_ level: AmbientVolumeLevel) {
         haptics.trigger(.selection)
-        let frame = Buds2ProCommandBuilder.setAmbientVolume(level)
-        dispatchControlCommand(frame, description: "Set Ambient Volume -> \(level.title)") {
+        let frame = Buds2ProCommandBuilder.setAmbientVolume(level, model: activeModel)
+        dispatchControlCommand(frame, description: "Set Ambient Volume -> \(level.fullTitle)") {
             controls.ambientVolume = level
         }
     }
 
     public func setExtraHighAmbient(_ enabled: Bool) {
+        guard capabilities.supportsExtraHighAmbient else { return }
         haptics.trigger(.selection)
         let frame = Buds2ProCommandBuilder.setExtraHighAmbient(enabled)
         dispatchControlCommand(frame, description: "Extra High Ambient -> \(enabled ? "On" : "Off")") {
@@ -267,6 +310,7 @@ public final class BudsSessionViewModel {
     }
 
     public func setVoiceDetect(_ enabled: Bool) {
+        guard capabilities.supportsVoiceDetect else { return }
         haptics.trigger(.selection)
         let frame = Buds2ProCommandBuilder.setVoiceDetect(enabled)
         dispatchControlCommand(frame, description: "Voice Detect -> \(enabled ? "On" : "Off")") {
@@ -275,6 +319,7 @@ public final class BudsSessionViewModel {
     }
 
     public func setVoiceDetectDuration(_ duration: VoiceDetectDuration) {
+        guard capabilities.supportsVoiceDetect else { return }
         haptics.trigger(.selection)
         let frame = Buds2ProCommandBuilder.setVoiceDetectDuration(duration)
         dispatchControlCommand(frame, description: "Voice Detect Duration -> \(duration.accessibleTitle)") {
@@ -282,36 +327,104 @@ public final class BudsSessionViewModel {
         }
     }
 
-    // MARK: - Equalizer
-
-    public func setEqualizerPreset(_ preset: EqualizerPreset) {
+    public func setSirenDetect(_ enabled: Bool) {
+        guard capabilities.supportsSirenDetect else { return }
         haptics.trigger(.selection)
-        let frame = Buds2ProCommandBuilder.setEqualizer(preset)
-        dispatchControlCommand(frame, description: "Set Equalizer -> \(preset.title)") {
-            controls.equalizerPreset = preset
+        let frame = Buds2ProCommandBuilder.setSirenDetect(enabled)
+        dispatchControlCommand(frame, description: "Siren Detect -> \(enabled ? "On" : "Off")") {
+            controls.sirenDetectEnabled = enabled
         }
     }
 
-    // MARK: - Touch Controls
+    public func setAdaptiveVolume(_ enabled: Bool) {
+        guard capabilities.supportsAdaptiveVolume else { return }
+        haptics.trigger(.selection)
+        let frame = Buds2ProCommandBuilder.setAdaptiveVolume(enabled)
+        dispatchControlCommand(frame, description: "Adaptive Volume -> \(enabled ? "On" : "Off")") {
+            controls.adaptiveVolumeEnabled = enabled
+        }
+    }
+
+    public func setPauseMediaWhenRemoved(_ enabled: Bool) {
+        guard capabilities.supportsPauseMediaWhenRemoved else { return }
+        haptics.trigger(.selection)
+        let frame = Buds2ProCommandBuilder.setPauseMediaWhenRemoved(enabled)
+        dispatchControlCommand(frame, description: "Pause Media When Removed -> \(enabled ? "On" : "Off")") {
+            controls.pauseMediaWhenRemoved = enabled
+        }
+    }
+
+    // MARK: - Equalizer
+
+    public func setEqualizerPreset(_ preset: EqualizerPreset) {
+        guard capabilities.supportedEqualizerPresets.contains(preset) else { return }
+        haptics.trigger(.selection)
+        if preset == .custom {
+            let curveFrame = Buds2ProCommandBuilder.setCustomEqualizer(bands: controls.customEqualizerBands)
+            let selectFrame = Buds2ProCommandBuilder.setEqualizer(.custom)
+            dispatchControlCommand(curveFrame, description: "Send 9-Band Custom EQ (0x89)") {
+                controls.equalizerPreset = .custom
+            }
+            dispatchControlCommand(selectFrame, description: "Select Custom Equalizer (0x86)") {
+                controls.equalizerPreset = .custom
+            }
+        } else {
+            let frame = Buds2ProCommandBuilder.setEqualizer(preset)
+            dispatchControlCommand(frame, description: "Set Equalizer -> \(preset.title)") {
+                controls.equalizerPreset = preset
+            }
+        }
+    }
+
+    public func setCustomEqualizerBand(index: Int, value: Int) {
+        guard capabilities.supportsCustomEqualizer, index >= 0, index < 9 else { return }
+        haptics.trigger(.selection)
+        var updatedBands = controls.customEqualizerBands
+        updatedBands[index] = min(max(value, -10), 10)
+        let curveFrame = Buds2ProCommandBuilder.setCustomEqualizer(bands: updatedBands)
+        dispatchControlCommand(curveFrame, description: "Custom EQ Band \(EqualizerPreset.customBandLabels[index]) Hz -> \(updatedBands[index]) dB") {
+            controls.customEqualizerBands = updatedBands
+            controls.equalizerPreset = .custom
+        }
+        if controls.equalizerPreset == .custom {
+            let selectFrame = Buds2ProCommandBuilder.setEqualizer(.custom)
+            try? bluetoothService.sendFrame(selectFrame, description: "Activate Custom EQ (0x86)")
+        }
+    }
+
+    public func resetCustomEqualizer() {
+        guard capabilities.supportsCustomEqualizer else { return }
+        haptics.trigger(.lightImpact)
+        let flat = Array(repeating: 0, count: 9)
+        let curveFrame = Buds2ProCommandBuilder.setCustomEqualizer(bands: flat)
+        dispatchControlCommand(curveFrame, description: "Reset 9-Band Custom EQ (0x89)") {
+            controls.customEqualizerBands = flat
+        }
+    }
+
+    // MARK: - Touch / Pinch Controls & Blade Lights
 
     public func updateTouchControls(_ mutate: (inout TouchControlsState) -> Void) {
         haptics.trigger(.selection)
         var updated = controls.touchControls
         mutate(&updated)
-        let frame = Buds2ProCommandBuilder.setTouchControls(updated)
-        dispatchControlCommand(frame, description: "Update Touch Controls (0x90)") {
+        let frame = Buds2ProCommandBuilder.setTouchControls(updated, model: activeModel)
+        dispatchControlCommand(frame, description: "Update Controls (\(activeModel.shortName) 0x90)") {
             controls.touchControls = updated
         }
+    }
+
+    public func setBladeLightStyle(_ style: BladeLightStyle) {
+        guard capabilities.supportsBladeLights else { return }
+        updateTouchControls { $0.bladeLightStyle = style }
     }
 
     public func setTouchHoldAction(_ action: TouchHoldAction, for side: EarbudSide) {
         haptics.trigger(.selection)
         var updated = controls.touchControls
         switch side {
-        case .left:
-            updated.leftHoldAction = action
-        case .right:
-            updated.rightHoldAction = action
+        case .left: updated.leftHoldAction = action
+        case .right: updated.rightHoldAction = action
         }
         let frame = Buds2ProCommandBuilder.setTouchHoldActions(
             left: updated.leftHoldAction,
@@ -319,32 +432,32 @@ public final class BudsSessionViewModel {
         )
         dispatchControlCommand(
             frame,
-            description: "Touch & Hold (\(side.title)) -> \(action.title(for: side))"
+            description: "Hold Action (\(side.title)) -> \(action.title(for: side))"
         ) {
             controls.touchControls = updated
         }
     }
 
     public func setTouchHoldNoiseCycle(_ cycle: TouchHoldNoiseCycle, for side: EarbudSide) {
-        guard cycle.enabledCount >= 2 else { return }
+        guard cycle.enabledCount(includeAdaptive: capabilities.supportsAdaptiveMode) >= 2 else { return }
         haptics.trigger(.selection)
         var updated = controls.touchControls
         switch side {
-        case .left:
-            updated.leftNoiseCycle = cycle
-        case .right:
-            updated.rightNoiseCycle = cycle
+        case .left: updated.leftNoiseCycle = cycle
+        case .right: updated.rightNoiseCycle = cycle
         }
         let frame = Buds2ProCommandBuilder.setTouchHoldNoiseCycle(
             left: updated.leftNoiseCycle,
-            right: updated.rightNoiseCycle
+            right: updated.rightNoiseCycle,
+            model: activeModel
         )
-        dispatchControlCommand(frame, description: "Touch & Hold Noise Cycle (\(side.title))") {
+        dispatchControlCommand(frame, description: "Hold Noise Cycle (\(side.title))") {
             controls.touchControls = updated
         }
     }
 
     public func setDoubleTapEdgeVolume(_ enabled: Bool) {
+        guard capabilities.supportsEdgeDoubleTapVolume else { return }
         haptics.trigger(.selection)
         let frame = Buds2ProCommandBuilder.setDoubleTapEdgeVolume(enabled)
         dispatchControlCommand(frame, description: "Double-Tap Edge Volume -> \(enabled ? "On" : "Off")") {
@@ -375,10 +488,8 @@ public final class BudsSessionViewModel {
         haptics.trigger(.selection)
         var updated = controls.findMyEarbuds
         switch side {
-        case .left:
-            updated.leftMuted.toggle()
-        case .right:
-            updated.rightMuted.toggle()
+        case .left: updated.leftMuted.toggle()
+        case .right: updated.rightMuted.toggle()
         }
         let frame = Buds2ProCommandBuilder.setFindMyEarbudsMute(
             leftMuted: updated.leftMuted,
@@ -394,7 +505,6 @@ public final class BudsSessionViewModel {
 
     // MARK: - Device Reset
 
-    /// Dispatches Samsung factory reset (`0x50`). Must only be invoked after explicit user confirmation.
     public func performFactoryReset() {
         haptics.trigger(.mediumImpact)
         let frame = Buds2ProCommandBuilder.factoryReset()
@@ -406,6 +516,19 @@ public final class BudsSessionViewModel {
     }
 
     // MARK: - Private Command Dispatch
+
+    private func clampControlStateForActiveModel() {
+        if !capabilities.supportedListeningModes.contains(controls.listeningMode) {
+            controls.listeningMode = .anc
+        }
+        if !capabilities.supportedEqualizerPresets.contains(controls.equalizerPreset) {
+            controls.equalizerPreset = .normal
+        }
+        if Int(controls.ambientVolume.rawValue) > capabilities.maxAmbientStep,
+           let clamped = AmbientVolumeLevel(rawValue: UInt8(capabilities.maxAmbientStep)) {
+            controls.ambientVolume = clamped
+        }
+    }
 
     private func dispatchControlCommand(
         _ frame: Data,
@@ -464,6 +587,8 @@ public final class BudsSessionViewModel {
             handleBatteryUpdate(newBattery)
         case .deviceInfoUpdated(let info):
             deviceInfo = info
+            settingsStore.lastConnectedModel = info.model
+            clampControlStateForActiveModel()
             if let id = info.peripheralID {
                 settingsStore.lastConnectedPeripheralID = id
                 settingsStore.lastConnectedDeviceName = info.name
@@ -482,11 +607,13 @@ public final class BudsSessionViewModel {
         if newState == .connected && !previousState.isConnected {
             wasPreviouslyConnected = true
             haptics.trigger(.connectedSuccess)
+            settingsStore.lastConnectedModel = deviceInfo.model
             if let id = deviceInfo.peripheralID {
                 settingsStore.lastConnectedPeripheralID = id
                 settingsStore.lastConnectedDeviceName = deviceInfo.name
                 if let cached = settingsStore.loadControlState(for: id) {
                     controls = cached
+                    clampControlStateForActiveModel()
                 }
             }
             let name = deviceInfo.name
@@ -540,12 +667,10 @@ public final class BudsSessionViewModel {
             selectedDiscoveryID = discoveredDevices.first?.id
         }
 
-        // Mirror advertised battery while not yet connected so the popup shows live levels immediately.
         if !isConnected, let advBattery = device.advertisedBattery, device.id == activeCandidateDevice?.id {
             handleBatteryUpdate(advBattery)
         }
 
-        // Auto-present the signature bottom sheet when Galaxy Buds2 Pro are discovered nearby.
         let inCooldown = sheetDismissCooldownUntil.map { Date() < $0 } ?? false
         if !isConnected, !isConnectionSheetPresented, !inCooldown {
             isConnectionSheetPresented = true
@@ -568,7 +693,6 @@ public final class BudsSessionViewModel {
         new: BatteryComponent,
         prefs: NotificationPreferences
     ) {
-        // 1. Low battery notification (debounced until battery recovers or begins charging).
         if let level = new.percentage {
             if new.isLow(threshold: prefs.lowBatteryThreshold) {
                 if !notifiedLowBatteryComponents.contains(name) {
@@ -585,7 +709,6 @@ public final class BudsSessionViewModel {
             }
         }
 
-        // 2. Charging started notification.
         if old.chargingState != .charging && new.chargingState == .charging {
             Task {
                 await self.notificationService.post(
@@ -595,7 +718,6 @@ public final class BudsSessionViewModel {
             }
         }
 
-        // 3. Charging completed notification.
         let reachedFullCharge = (old.chargingState == .charging && new.chargingState == .fullyCharged) ||
             (old.chargingState == .charging && old.percentage != 100 && new.percentage == 100)
         if reachedFullCharge {
@@ -610,7 +732,7 @@ public final class BudsSessionViewModel {
 
     private func handleInboundProtocolEvent(_ event: InboundBudsEvent) {
         switch event {
-        case let .extendedStatus(_, _, _, _, _, _, mode, eq, ambientVol, extraHigh, ambientCalls, ancOne, voiceDetect, voiceDuration, touch, _, _, _, _):
+        case let .extendedStatus(_, _, _, _, _, _, mode, eq, ambientVol, extraHigh, ambientCalls, ancOne, voiceDetect, voiceDuration, touch, _, _, _, _, _):
             if let mode { controls.listeningMode = mode }
             if let eq { controls.equalizerPreset = eq }
             if let ambientVol { controls.ambientVolume = ambientVol }

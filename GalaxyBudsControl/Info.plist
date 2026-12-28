@@ -25,9 +25,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Galaxy Buds Control uses Bluetooth Low Energy to discover, connect to, read live battery levels from, and control your Samsung Galaxy Buds2 Pro.</string>
+	<string>Galaxy Buds Control uses Bluetooth Low Energy to discover, connect to, read live battery levels from, and control your Samsung Galaxy Buds 2, 3, 4, FE, and Pro earbuds.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Galaxy Buds Control uses Bluetooth Low Energy to communicate directly with your Samsung Galaxy Buds2 Pro.</string>
+	<string>Galaxy Buds Control uses Bluetooth Low Energy to communicate directly with your Samsung Galaxy Buds 2, 3, 4, FE, and Pro earbuds.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

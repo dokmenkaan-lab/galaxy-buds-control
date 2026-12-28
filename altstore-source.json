@@ -1,9 +1,9 @@
 {
   "name": "Galaxy Buds Control",
-  "subtitle": "Minimalist monochrome BLE controller for Samsung Galaxy Buds2 Pro",
-  "description": "Control your Samsung Galaxy Buds2 Pro (SM-R510) directly from iPhone using Bluetooth Low Energy. Designed with strict White and Black Apple-minimal aesthetics, an animated connection bottom sheet, live Left/Right/Case battery telemetry, ANC & Ambient controls, Voice Detect, 6-preset Equalizer, Touch Controls, Find My Earbuds, and live BLE diagnostics.",
+  "subtitle": "Monochrome BLE controller for Galaxy Buds 2, 3, 4, FE & Pro",
+  "description": "Control Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro directly from iPhone over Bluetooth Low Energy. Strict pure White and Black Apple-minimal interface with zero boxed clutter, animated connection bottom sheet, live Left/Right/Case battery telemetry, ANC, Adaptive, Ambient Sound, 6-preset + 9-band Custom EQ, Touch/Pinch Controls, Blade Lights, Find My Earbuds, and live BLE diagnostics.",
   "iconURL": "https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/GalaxyBudsControl/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
-  "website": "https://github.com/dokmenkaan-lab/galaxy-buds-control",
+  "website": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",
   "tintColor": "#000000",
   "nsfw": false,
   "featuredApps": [
@@ -14,12 +14,21 @@
       "name": "Galaxy Buds Control",
       "bundleIdentifier": "com.galaxybudscontrol.app",
       "developerName": "dokmenkaan-lab",
-      "subtitle": "Native BLE controller for Samsung Galaxy Buds2 Pro",
-      "localizedDescription": "Native iOS SwiftUI companion for Samsung Galaxy Buds2 Pro (SM-R510) using direct Bluetooth Low Energy and exclusively public Apple APIs.\n\n• Pure White & Black monochrome design\n• Animated Galaxy Buds2 Pro connection bottom sheet\n• Live Left, Right & Case battery levels and charging state\n• Active Noise Cancellation, Ambient Sound & Voice Detect\n• 6 hardware Equalizer presets (Normal, Bass Boost, Soft, Dynamic, Clear, Treble Boost)\n• Full Touch Controls, Touch & Hold mapping, Find My Earbuds & confirmed Reset\n• Live RSSI signal graph, firmware info & exportable BLE logs\n• Local notifications for connect, disconnect, low battery & charging",
+      "subtitle": "Native BLE controller for Galaxy Buds 2, 3, 4, FE & Pro",
+      "localizedDescription": "Native iOS SwiftUI companion for Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro using direct Bluetooth Low Energy and exclusively public Apple APIs.\n\n• Pure White & Black monochrome design — zero boxes, zero clutter\n• Animated connection bottom sheet with Pebble and Blade-Stem artwork\n• Live Left, Right & Case battery levels and charging state\n• Active Noise Cancellation, Ambient Sound, Adaptive Mode & ANC Strength\n• Voice Detect, Siren Detect, Adaptive Volume & Pause When Removed\n• 6 hardware Equalizer presets + 9-band Custom EQ on Buds3 / Buds4\n• Full Touch/Pinch Controls, Swipe Volume, Buds3 Pro Blade Lights, Find My Earbuds & Reset\n• Live RSSI signal graph, firmware info & exportable BLE logs",
       "iconURL": "https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/GalaxyBudsControl/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-Light.png",
       "tintColor": "#000000",
       "category": "utilities",
       "versions": [
+        {
+          "version": "2.0",
+          "buildVersion": "2",
+          "date": "2026-12-28T19:00:00Z",
+          "localizedDescription": "Full support for Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro. Adds Blade-Stem procedural artwork, Adaptive listening mode, 5-step ANC Strength & Ambient Sound, 9-band Custom Equalizer (63 Hz – 16 kHz), Siren Detect, Adaptive Volume, Pause Media When Removed, Pinch & Swipe gestures, Buds3 Pro Blade Lights, and manual Model Profile selector.",
+          "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.0/GalaxyBudsControl.ipa",
+          "size": 750000,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.0",
           "buildVersion": "1",
@@ -33,13 +42,23 @@
       "appPermissions": {
         "entitlements": [],
         "privacy": {
-          "NSBluetoothAlwaysUsageDescription": "Galaxy Buds Control uses Bluetooth Low Energy to discover, connect to, read live battery levels from, and control your Samsung Galaxy Buds2 Pro.",
-          "NSBluetoothPeripheralUsageDescription": "Galaxy Buds Control uses Bluetooth Low Energy to communicate directly with your Samsung Galaxy Buds2 Pro."
+          "NSBluetoothAlwaysUsageDescription": "Galaxy Buds Control uses Bluetooth Low Energy to discover, connect to, read live battery levels from, and control your Samsung Galaxy Buds 2, 3, 4, FE, and Pro earbuds.",
+          "NSBluetoothPeripheralUsageDescription": "Galaxy Buds Control uses Bluetooth Low Energy to communicate directly with your Samsung Galaxy Buds 2, 3, 4, FE, and Pro earbuds."
         }
       }
     }
   ],
   "news": [
+    {
+      "title": "Galaxy Buds Control 2.0 — All Models",
+      "identifier": "galaxy_buds_control_2_0",
+      "caption": "Now supporting Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro with Adaptive mode, 9-band EQ, and Blade Lights.",
+      "date": "2026-12-28T19:00:00Z",
+      "tintColor": "#000000",
+      "notify": false,
+      "url": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",
+      "appID": "com.galaxybudscontrol.app"
+    },
     {
       "title": "Galaxy Buds Control 1.0",
       "identifier": "galaxy_buds_control_1_0",

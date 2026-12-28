@@ -3,18 +3,19 @@
 //  GalaxyBudsControl
 //
 //  Parses Samsung BLE Easy Setup manufacturer advertisements (company ID 0x0075)
-//  and service data to identify Galaxy Buds2 Pro (SM-R510), detect case lid open
-//  events, and decode advertised battery levels.
+//  and `A7A473E9` service data to identify Galaxy Buds Pro, Buds2, Buds2 Pro,
+//  Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro, detect case lid
+//  open events, and decode advertised battery levels.
 //
 
 import Foundation
 
-/// Parsed metadata from a Samsung Galaxy Buds2 Pro BLE advertisement packet.
+/// Parsed metadata from a Samsung Galaxy Buds BLE advertisement packet.
 public struct ParsedBudsAdvertisement: Sendable, Equatable {
     public let isSamsungBuds: Bool
-    public let isBuds2Pro: Bool
+    public let detectedModel: GalaxyBudsModel?
     public let modelColorID: UInt16?
-    public let colorVariant: Buds2ProColorVariant?
+    public let colorName: String?
     public let isLidOpenPopupInvited: Bool
     public let caseBattery: Int?
     public let leftBattery: Int?
@@ -25,34 +26,36 @@ public struct ParsedBudsAdvertisement: Sendable, Equatable {
     }
 }
 
-/// Decodes Samsung BLE manufacturer data (`0x0075`) and `A7A473E9` service data.
+/// Decodes Samsung BLE manufacturer data (`0x0075`) and `A7A473E9` service data across all generations.
 public enum SamsungAdvertisementParser {
     /// Samsung Electronics Bluetooth SIG Company Identifier (`0x0075`, little-endian `[0x75, 0x00]`).
     public static let samsungCompanyID: [UInt8] = [0x75, 0x00]
     /// Samsung Easy Setup Nearby advertisement type header (`0x42, 0x09`).
     public static let easySetupHeader: [UInt8] = [0x42, 0x09]
-    /// Model/color ID range assigned to Samsung Galaxy Buds2 Pro (SM-R510): 325...328 (`0x0145...0x0148`).
-    public static let buds2ProModelRange: ClosedRange<UInt16> = 0x0145...0x0148
 
-    /// Parses CoreBluetooth manufacturer data and optional Samsung service data.
+    /// Parses CoreBluetooth manufacturer data, optional Samsung service data, and local name.
     public static func parse(
         manufacturerData: Data?,
         serviceData: Data? = nil,
         advertisedName: String? = nil
     ) -> ParsedBudsAdvertisement? {
         var modelColorID: UInt16?
+        var detectedModel: GalaxyBudsModel?
+        var colorName: String?
         var isSamsungBuds = false
         var isLidOpenPopupInvited = false
         var caseBattery: Int?
         var leftBattery: Int?
         var rightBattery: Int?
 
-        // 1. Check `A7A473E9` service data (2-byte big-endian model/color ID prefix).
+        // 1. Check `A7A473E9` service data (2-byte big-endian model/color ID prefix, e.g. 0x0154 = Buds3 Pro Silver).
         if let serviceData, serviceData.count >= 2 {
             let bytes = [UInt8](serviceData)
             let candidateID = (UInt16(bytes[0]) << 8) | UInt16(bytes[1])
-            if buds2ProModelRange.contains(candidateID) {
+            if let match = GalaxyBudsModel.identify(modelColorID: candidateID) {
                 modelColorID = candidateID
+                detectedModel = match.model
+                colorName = match.colorName
                 isSamsungBuds = true
             }
         }
@@ -69,7 +72,11 @@ public enum SamsungAdvertisementParser {
                 // Model/color ID is encoded big-endian at bytes 14...15 in the concatenated blob.
                 if bytes.count >= 16 {
                     let parsedID = (UInt16(bytes[14]) << 8) | UInt16(bytes[15])
-                    if parsedID > 0 {
+                    if let match = GalaxyBudsModel.identify(modelColorID: parsedID) {
+                        modelColorID = parsedID
+                        detectedModel = match.model
+                        colorName = match.colorName
+                    } else if parsedID > 0 {
                         modelColorID = parsedID
                     }
                 }
@@ -84,8 +91,7 @@ public enum SamsungAdvertisementParser {
                 }
 
                 // iOS concatenates the 26-byte advertising packet and the 13-byte scan response (total 39 bytes)
-                // when the charging case is open. The scan response carries:
-                // [status(1)] [setToken(6)] [case(1)] [budA(1)] [budB(1)] [suffix(3)]
+                // when the charging case is open: [status(1)] [setToken(6)] [case(1)] [budA(1)] [budB(1)] [suffix(3)]
                 if bytes.count >= 36 {
                     isLidOpenPopupInvited = true
                     let blockStart = bytes.count >= 39 ? (bytes.count - 13) : 26
@@ -101,32 +107,25 @@ public enum SamsungAdvertisementParser {
             }
         }
 
-        // 3. Name-based fallback for renamed or generic advertisements.
-        let nameMatchesBuds2Pro: Bool
+        // 3. Longest-match Bluetooth name fallback (supports Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE, Buds4, Buds4 Pro).
         if let advertisedName {
-            let lowered = advertisedName.lowercased()
-            nameMatchesBuds2Pro = lowered.contains("buds2 pro") || lowered.contains("sm-r510")
-            if lowered.contains("galaxy buds") {
+            if let nameModel = GalaxyBudsModel.identify(advertisedName: advertisedName) {
+                if detectedModel == nil {
+                    detectedModel = nameModel
+                }
+                isSamsungBuds = true
+            } else if advertisedName.lowercased().contains("galaxy buds") {
                 isSamsungBuds = true
             }
-        } else {
-            nameMatchesBuds2Pro = false
         }
 
-        let isBuds2Pro: Bool
-        if let modelColorID {
-            isBuds2Pro = buds2ProModelRange.contains(modelColorID)
-        } else {
-            isBuds2Pro = nameMatchesBuds2Pro
-        }
-
-        guard isSamsungBuds || isBuds2Pro else { return nil }
+        guard isSamsungBuds || detectedModel != nil else { return nil }
 
         return ParsedBudsAdvertisement(
             isSamsungBuds: isSamsungBuds,
-            isBuds2Pro: isBuds2Pro,
+            detectedModel: detectedModel,
             modelColorID: modelColorID,
-            colorVariant: modelColorID.flatMap { Buds2ProColorVariant(rawValue: $0) },
+            colorName: colorName,
             isLidOpenPopupInvited: isLidOpenPopupInvited,
             caseBattery: caseBattery,
             leftBattery: leftBattery,

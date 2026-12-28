@@ -2,9 +2,10 @@
 //  ControlsView.swift
 //  GalaxyBudsControl
 //
-//  Minimalist, unboxed Controls screen providing every supported Samsung Galaxy Buds2 Pro
-//  feature: ANC, Ambient Sound, Voice Detect, Equalizer, Touch Controls, Find My Earbuds,
-//  and confirmed Device Reset.
+//  Minimalist, unboxed Controls screen dynamically adapting to all supported
+//  Samsung Galaxy Buds 2, 3, 4, FE, and Pro series capabilities: ANC, Adaptive,
+//  ANC Strength, Ambient Sound, Voice/Siren Detect, Adaptive Volume, Equalizer,
+//  Touch/Pinch Controls, Blade Lights, Find My Earbuds, and Device Reset.
 //
 
 import SwiftUI
@@ -47,21 +48,21 @@ public struct ControlsView: View {
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
                     .padding(.bottom, LayoutMetrics.sectionSpacing)
 
-                // 2. Ambient Sound & Voice Detect
-                ambientAndVoiceDetectSection
+                // 2. Ambient Sound & Intelligent Audio
+                ambientAndSmartAudioSection
                     .padding(.bottom, LayoutMetrics.sectionSpacing)
 
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
                     .padding(.bottom, LayoutMetrics.sectionSpacing)
 
-                // 3. Equalizer (6 Hardware Presets)
+                // 3. Equalizer (6 Hardware Presets + 9-Band Custom on Buds3/Buds4)
                 EqualizerSectionView(session: session)
                     .padding(.bottom, LayoutMetrics.sectionSpacing)
 
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
                     .padding(.bottom, LayoutMetrics.sectionSpacing)
 
-                // 4. Touch Controls
+                // 4. Touch / Pinch Controls & Blade Lights
                 TouchControlsSectionView(session: session)
                     .padding(.bottom, LayoutMetrics.sectionSpacing)
 
@@ -83,7 +84,7 @@ public struct ControlsView: View {
         .scrollIndicators(.hidden)
         .background(palette.background.ignoresSafeArea())
         .confirmationDialog(
-            "Reset Galaxy Buds2 Pro?",
+            "Reset \(session.activeModel.displayName)?",
             isPresented: $isResetConfirmationPresented,
             titleVisibility: .visible
         ) {
@@ -92,7 +93,7 @@ public struct ControlsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This sends the factory reset command (0x50) and clears locally stored settings. Note: some firmware builds restrict factory reset to Bluetooth Classic SPP; if the earbuds do not reboot, place both earbuds in the case and hold both touchpads for 7 seconds.")
+            Text("This sends the factory reset command (0x50) and clears locally stored settings. Some firmware builds restrict factory reset to Bluetooth Classic SPP; if the earbuds do not reboot, reset them from the charging case.")
         }
     }
 
@@ -100,7 +101,7 @@ public struct ControlsView: View {
 
     private var disconnectedPrompt: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Connect your Galaxy Buds2 Pro to adjust noise cancellation, equalizer, and touch controls.")
+            Text("Connect your \(session.activeModel.displayName) to adjust noise cancellation, equalizer, and gesture controls.")
                 .font(.system(size: 14))
                 .foregroundStyle(palette.secondary)
 
@@ -120,15 +121,23 @@ public struct ControlsView: View {
     // MARK: - 1. ANC Selector
 
     private var noiseControlSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let caps = session.capabilities
+        let modes = caps.supportedListeningModes
+        let activeMode = modes.contains(session.controls.listeningMode) ? session.controls.listeningMode : .anc
+        let strengthSteps = max(caps.ancStrengthSteps, 2)
+        let strengthOptions = (0..<strengthSteps).map { ANCStrengthOption(level: $0, totalSteps: strengthSteps) }
+        let clampedStrength = min(max(session.controls.ancStrength, 0), strengthSteps - 1)
+        let activeStrengthOption = ANCStrengthOption(level: clampedStrength, totalSteps: strengthSteps)
+
+        return VStack(alignment: .leading, spacing: 0) {
             MinimalSectionHeader(
                 "Active Noise Control",
-                trailing: session.controls.listeningMode.title
+                trailing: activeMode.title
             )
 
             MonochromeSegmentedControl(
-                options: ListeningMode.allCases,
-                selection: session.controls.listeningMode,
+                options: modes,
+                selection: activeMode,
                 title: { $0.shortTitle },
                 symbol: { $0.symbolName },
                 onSelect: { mode in
@@ -138,6 +147,35 @@ public struct ControlsView: View {
             .disabled(!session.canSendCommands)
             .padding(.horizontal, LayoutMetrics.horizontalPadding)
             .padding(.bottom, 16)
+
+            if caps.supportsANCStrength {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("ANC Level")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(palette.secondary)
+                        Spacer()
+                        Text(activeStrengthOption.detailLabel)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(palette.secondary)
+                            .monospacedDigit()
+                    }
+
+                    MonochromeSegmentedControl(
+                        options: strengthOptions,
+                        selection: activeStrengthOption,
+                        title: { $0.shortLabel },
+                        onSelect: { option in
+                            session.setANCStrength(option.level)
+                        }
+                    )
+                    .disabled(!session.canSendCommands)
+                }
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                .padding(.vertical, 14)
+            }
 
             HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
@@ -160,17 +198,49 @@ public struct ControlsView: View {
             .disabled(!session.canSendCommands)
             .padding(.horizontal, LayoutMetrics.horizontalPadding)
             .padding(.vertical, 14)
+
+            if caps.supportsPauseMediaWhenRemoved {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+                Toggle(
+                    isOn: Binding(
+                        get: { session.controls.pauseMediaWhenRemoved },
+                        set: { session.setPauseMediaWhenRemoved($0) }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Pause Media When Removed")
+                            .font(.system(size: 16))
+                            .foregroundStyle(palette.primary)
+                        Text("Pause playback when taking an earbud out")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.secondary)
+                    }
+                }
+                .toggleStyle(MonochromeToggleStyle())
+                .disabled(!session.canSendCommands)
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                .padding(.vertical, 14)
+            }
         }
         .opacity(session.canSendCommands ? 1.0 : 0.45)
     }
 
-    // MARK: - 2. Ambient Selector & Voice Detect
+    // MARK: - 2. Ambient Sound & Intelligent Audio
 
-    private var ambientAndVoiceDetectSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private var ambientAndSmartAudioSection: some View {
+        let caps = session.capabilities
+        let ambientLevels = caps.supportedAmbientLevels
+        let selectedAmbient = ambientLevels.contains(session.controls.ambientVolume)
+            ? session.controls.ambientVolume
+            : (ambientLevels.last ?? .medium)
+
+        return VStack(alignment: .leading, spacing: 0) {
             MinimalSectionHeader(
-                "Ambient Sound & Voice Detect",
-                trailing: session.controls.ambientVolume.title
+                caps.supportsVoiceDetect || caps.supportsSirenDetect || caps.supportsAdaptiveVolume
+                    ? "Ambient & Smart Audio"
+                    : "Ambient Sound",
+                trailing: selectedAmbient.title
             )
 
             VStack(alignment: .leading, spacing: 10) {
@@ -179,8 +249,8 @@ public struct ControlsView: View {
                     .foregroundStyle(palette.secondary)
 
                 MonochromeSegmentedControl(
-                    options: AmbientVolumeLevel.allCases,
-                    selection: session.controls.ambientVolume,
+                    options: ambientLevels,
+                    selection: selectedAmbient,
                     title: { $0.title },
                     onSelect: { level in
                         session.setAmbientVolume(level)
@@ -191,27 +261,29 @@ public struct ControlsView: View {
             .padding(.horizontal, LayoutMetrics.horizontalPadding)
             .padding(.bottom, 16)
 
-            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+            if caps.supportsExtraHighAmbient {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
-            Toggle(
-                isOn: Binding(
-                    get: { session.controls.extraHighAmbient },
-                    set: { session.setExtraHighAmbient($0) }
-                )
-            ) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Extra High Ambient Volume")
-                        .font(.system(size: 16))
-                        .foregroundStyle(palette.primary)
-                    Text("Adds an amplified pass-through stage")
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.secondary)
+                Toggle(
+                    isOn: Binding(
+                        get: { session.controls.extraHighAmbient },
+                        set: { session.setExtraHighAmbient($0) }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Extra High Ambient Volume")
+                            .font(.system(size: 16))
+                            .foregroundStyle(palette.primary)
+                        Text("Adds an amplified pass-through stage")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.secondary)
+                    }
                 }
+                .toggleStyle(MonochromeToggleStyle())
+                .disabled(!session.canSendCommands)
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                .padding(.vertical, 14)
             }
-            .toggleStyle(MonochromeToggleStyle())
-            .disabled(!session.canSendCommands)
-            .padding(.horizontal, LayoutMetrics.horizontalPadding)
-            .padding(.vertical, 14)
 
             HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
@@ -235,48 +307,98 @@ public struct ControlsView: View {
             .padding(.horizontal, LayoutMetrics.horizontalPadding)
             .padding(.vertical, 14)
 
-            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+            if caps.supportsVoiceDetect {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
-            Toggle(
-                isOn: Binding(
-                    get: { session.controls.voiceDetectEnabled },
-                    set: { session.setVoiceDetect($0) }
-                )
-            ) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Voice Detect")
-                        .font(.system(size: 16))
-                        .foregroundStyle(palette.primary)
-                    Text("Switch to Ambient Sound automatically when you speak")
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.secondary)
+                Toggle(
+                    isOn: Binding(
+                        get: { session.controls.voiceDetectEnabled },
+                        set: { session.setVoiceDetect($0) }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Voice Detect")
+                            .font(.system(size: 16))
+                            .foregroundStyle(palette.primary)
+                        Text("Switch to Ambient Sound automatically when you speak")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.secondary)
+                    }
+                }
+                .toggleStyle(MonochromeToggleStyle())
+                .disabled(!session.canSendCommands)
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                .padding(.vertical, 14)
+
+                if session.controls.voiceDetectEnabled {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("End Conversation After")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(palette.secondary)
+
+                        MonochromeSegmentedControl(
+                            options: VoiceDetectDuration.allCases,
+                            selection: session.controls.voiceDetectDuration,
+                            title: { $0.title },
+                            onSelect: { duration in
+                                session.setVoiceDetectDuration(duration)
+                            }
+                        )
+                        .disabled(!session.canSendCommands)
+                    }
+                    .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                    .padding(.top, 4)
+                    .padding(.bottom, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
-            .toggleStyle(MonochromeToggleStyle())
-            .disabled(!session.canSendCommands)
-            .padding(.horizontal, LayoutMetrics.horizontalPadding)
-            .padding(.vertical, 14)
 
-            if session.controls.voiceDetectEnabled {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("End Conversation After")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(palette.secondary)
+            if caps.supportsSirenDetect {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
-                    MonochromeSegmentedControl(
-                        options: VoiceDetectDuration.allCases,
-                        selection: session.controls.voiceDetectDuration,
-                        title: { $0.title },
-                        onSelect: { duration in
-                            session.setVoiceDetectDuration(duration)
-                        }
+                Toggle(
+                    isOn: Binding(
+                        get: { session.controls.sirenDetectEnabled },
+                        set: { session.setSirenDetect($0) }
                     )
-                    .disabled(!session.canSendCommands)
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Siren Detect")
+                            .font(.system(size: 16))
+                            .foregroundStyle(palette.primary)
+                        Text("Lower media and switch to Ambient for emergency sirens")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.secondary)
+                    }
                 }
+                .toggleStyle(MonochromeToggleStyle())
+                .disabled(!session.canSendCommands)
                 .padding(.horizontal, LayoutMetrics.horizontalPadding)
-                .padding(.top, 4)
-                .padding(.bottom, 8)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .padding(.vertical, 14)
+            }
+
+            if caps.supportsAdaptiveVolume {
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+                Toggle(
+                    isOn: Binding(
+                        get: { session.controls.adaptiveVolumeEnabled },
+                        set: { session.setAdaptiveVolume($0) }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Adaptive Volume")
+                            .font(.system(size: 16))
+                            .foregroundStyle(palette.primary)
+                        Text("Automatically balance media volume with surroundings")
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.secondary)
+                    }
+                }
+                .toggleStyle(MonochromeToggleStyle())
+                .disabled(!session.canSendCommands)
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                .padding(.vertical, 14)
             }
         }
         .opacity(session.canSendCommands ? 1.0 : 0.45)
@@ -290,7 +412,7 @@ public struct ControlsView: View {
             MinimalSectionHeader("Reset")
 
             VStack(alignment: .leading, spacing: 14) {
-                Text("Restore Galaxy Buds2 Pro to factory default settings. Confirmation is required before sending the reset frame.")
+                Text("Restore \(session.activeModel.displayName) to factory default settings. Confirmation is required before sending the reset frame.")
                     .font(.system(size: 14))
                     .foregroundStyle(palette.secondary)
 
@@ -303,5 +425,26 @@ public struct ControlsView: View {
             .padding(.horizontal, LayoutMetrics.horizontalPadding)
         }
         .opacity(session.canSendCommands ? 1.0 : 0.45)
+    }
+}
+
+private struct ANCStrengthOption: Identifiable, Hashable {
+    let level: Int
+    let totalSteps: Int
+
+    var id: Int { level }
+
+    var shortLabel: String {
+        if totalSteps == 2 {
+            return level == 0 ? "Low" : "High"
+        }
+        return "\(level + 1)"
+    }
+
+    var detailLabel: String {
+        if totalSteps == 2 {
+            return level == 0 ? "Low" : "High"
+        }
+        return "Level \(level + 1) of \(totalSteps)"
     }
 }

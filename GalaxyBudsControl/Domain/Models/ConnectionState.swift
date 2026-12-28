@@ -2,7 +2,8 @@
 //  ConnectionState.swift
 //  GalaxyBudsControl
 //
-//  Connection lifecycle states, discovered peripheral summaries, and RSSI signal quality.
+//  Connection lifecycle states, discovered peripheral summaries, and RSSI signal quality
+//  across all supported Samsung Galaxy Buds 2, 3, 4, FE, and Pro models.
 //
 
 import Foundation
@@ -37,37 +38,25 @@ public enum ConnectionState: Sendable, Equatable {
 
     public var statusTitle: String {
         switch self {
-        case .idle:
-            return "Not Connected"
-        case .bluetoothOff:
-            return "Bluetooth Off"
-        case .unauthorized:
-            return "Bluetooth Permission Required"
-        case .unsupported:
-            return "Bluetooth Unavailable"
-        case .scanning:
-            return "Searching Nearby"
-        case .discovered:
-            return "Galaxy Buds2 Pro Found"
-        case .connecting:
-            return "Connecting"
-        case .discoveringServices:
-            return "Preparing Controls"
-        case .connected:
-            return "Connected"
-        case .reconnecting:
-            return "Reconnecting"
-        case .disconnecting:
-            return "Disconnecting"
-        case .failed:
-            return "Connection Failed"
+        case .idle: return "Not Connected"
+        case .bluetoothOff: return "Bluetooth Off"
+        case .unauthorized: return "Bluetooth Permission Required"
+        case .unsupported: return "Bluetooth Unavailable"
+        case .scanning: return "Searching Nearby"
+        case .discovered: return "Galaxy Buds Found"
+        case .connecting: return "Connecting"
+        case .discoveringServices: return "Preparing Controls"
+        case .connected: return "Connected"
+        case .reconnecting: return "Reconnecting"
+        case .disconnecting: return "Disconnecting"
+        case .failed: return "Connection Failed"
         }
     }
 
     public var detailMessage: String {
         switch self {
         case .idle:
-            return "Open the charging case near your iPhone or tap Scan."
+            return "Open your Galaxy Buds case near your iPhone or tap Connect."
         case .bluetoothOff:
             return "Turn on Bluetooth in iOS Settings to connect."
         case .unauthorized:
@@ -75,7 +64,7 @@ public enum ConnectionState: Sendable, Equatable {
         case .unsupported:
             return "This device does not support Bluetooth Low Energy."
         case .scanning:
-            return "Listening for Galaxy Buds2 Pro BLE advertisements."
+            return "Listening for Galaxy Buds 2, 3, 4 & Pro BLE advertisements."
         case .discovered:
             return "Ready to establish a direct BLE connection."
         case .connecting:
@@ -108,55 +97,41 @@ public enum SignalQuality: String, Sendable, Equatable {
             return
         }
         switch rssi {
-        case -55...0:
-            self = .excellent
-        case -70 ..< -55:
-            self = .good
-        case -85 ..< -70:
-            self = .fair
-        default:
-            self = .weak
+        case -55...0: self = .excellent
+        case -70 ..< -55: self = .good
+        case -85 ..< -70: self = .fair
+        default: self = .weak
         }
     }
 
     public var title: String {
         switch self {
-        case .excellent:
-            return "Excellent"
-        case .good:
-            return "Good"
-        case .fair:
-            return "Fair"
-        case .weak:
-            return "Weak"
-        case .unavailable:
-            return "Unavailable"
+        case .excellent: return "Excellent"
+        case .good: return "Good"
+        case .fair: return "Fair"
+        case .weak: return "Weak"
+        case .unavailable: return "Unavailable"
         }
     }
 
-    /// Number of lit signal bars in `0...4`.
     public var barCount: Int {
         switch self {
-        case .excellent:
-            return 4
-        case .good:
-            return 3
-        case .fair:
-            return 2
-        case .weak:
-            return 1
-        case .unavailable:
-            return 0
+        case .excellent: return 4
+        case .good: return 3
+        case .fair: return 2
+        case .weak: return 1
+        case .unavailable: return 0
         }
     }
 }
 
-/// Snapshot of a discovered Galaxy Buds2 Pro peripheral from BLE scanning or system retrieval.
+/// Snapshot of a discovered Galaxy Buds peripheral from BLE scanning or system retrieval.
 public struct DiscoveredBudsDevice: Identifiable, Sendable, Equatable {
     public let id: UUID
     public var name: String
+    public var model: GalaxyBudsModel
     public var rssi: Int
-    public var colorVariant: Buds2ProColorVariant?
+    public var colorName: String?
     public var advertisedBattery: BudsBatteryState?
     public var isCaseLidOpen: Bool
     public var isSystemConnected: Bool
@@ -165,8 +140,9 @@ public struct DiscoveredBudsDevice: Identifiable, Sendable, Equatable {
     public init(
         id: UUID,
         name: String,
+        model: GalaxyBudsModel = .buds2Pro,
         rssi: Int,
-        colorVariant: Buds2ProColorVariant? = nil,
+        colorName: String? = nil,
         advertisedBattery: BudsBatteryState? = nil,
         isCaseLidOpen: Bool = false,
         isSystemConnected: Bool = false,
@@ -174,8 +150,9 @@ public struct DiscoveredBudsDevice: Identifiable, Sendable, Equatable {
     ) {
         self.id = id
         self.name = name
+        self.model = model
         self.rssi = rssi
-        self.colorVariant = colorVariant
+        self.colorName = colorName
         self.advertisedBattery = advertisedBattery
         self.isCaseLidOpen = isCaseLidOpen
         self.isSystemConnected = isSystemConnected

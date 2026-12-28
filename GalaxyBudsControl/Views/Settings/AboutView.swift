@@ -2,8 +2,9 @@
 //  AboutView.swift
 //  GalaxyBudsControl
 //
-//  Clean typographic About screen detailing application metadata, BLE architecture,
-//  and transparent documentation of iOS CoreBluetooth / Samsung protocol boundaries.
+//  Clean typographic About screen detailing application metadata, supported
+//  Galaxy Buds 2, 3, 4, FE, and Pro models, and transparent documentation of
+//  iOS CoreBluetooth / Samsung protocol boundaries.
 //
 
 import SwiftUI
@@ -42,7 +43,7 @@ public struct AboutView: View {
                     .foregroundStyle(palette.primary)
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
 
-                Text("Native iOS BLE Controller for Samsung Galaxy Buds2 Pro (SM-R510)")
+                Text("Native iOS BLE Controller for Samsung Galaxy Buds 2, 3, 4, FE & Pro Series")
                     .font(.system(size: 15))
                     .foregroundStyle(palette.secondary)
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
@@ -55,11 +56,20 @@ public struct AboutView: View {
                 MinimalSectionHeader("Application")
                 MinimalInfoRow("Version", value: appVersionString, monospacedValue: true)
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
-                MinimalInfoRow("Target Hardware", value: "Galaxy Buds2 Pro (SM-R510)")
-                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
                 MinimalInfoRow("Bluetooth Stack", value: "Public CoreBluetooth (BLE)")
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
                 MinimalInfoRow("License", value: "MIT Open Source")
+
+                HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
+                    .padding(.vertical, 28)
+
+                MinimalSectionHeader("Supported Models", trailing: "\(GalaxyBudsModel.allCases.count)")
+                ForEach(GalaxyBudsModel.allCases) { model in
+                    MinimalInfoRow(model.displayName, value: model.modelNumber, monospacedValue: true)
+                    if model != GalaxyBudsModel.allCases.last {
+                        HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                    }
+                }
 
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
                     .padding(.vertical, 28)
@@ -69,7 +79,7 @@ public struct AboutView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     protocolNote(
                         title: "Direct BLE Controls (Supported)",
-                        detail: "ANC, Ambient Sound, Ambient Level, Voice Detect, 6-preset Equalizer, Touch Controls, Touch & Hold mappings, Find My Earbuds, and Reset are dispatched directly via Samsung's BLE GATT pipe (A7A473E9 / A7A48311) using FD…DD CRC-16/XMODEM frames."
+                        detail: "ANC, Ambient Sound, Adaptive Mode (Buds3 Pro / Buds4 Pro), ANC Strength, Voice & Siren Detect, Adaptive Volume, 6-preset + 9-band Custom Equalizer, Touch/Pinch Controls, Blade Lights, Find My Earbuds, and Reset are dispatched directly via Samsung's BLE GATT pipe (A7A473E9 / A7A48311) using FD…DD CRC-16/XMODEM frames."
                     )
                     protocolNote(
                         title: "Live Battery, Firmware & RSSI (Supported)",
@@ -77,7 +87,7 @@ public struct AboutView: View {
                     )
                     protocolNote(
                         title: "Inbound Settings Readback (Platform Limit)",
-                        detail: "Current Galaxy Buds2 Pro firmware emits live setting state packets (0x60/0x61) over Bluetooth Classic RFCOMM/SPP, which iOS restricts to MFi accessories. The app subscribes to notify characteristic A7A48322 for forward compatibility and caches your last applied settings locally."
+                        detail: "Samsung Galaxy Buds firmware emits live setting state packets (0x60/0x61) over Bluetooth Classic RFCOMM/SPP, which iOS restricts to MFi accessories. The app subscribes to notify characteristic A7A48322 for forward compatibility and caches your last applied settings locally."
                     )
                     protocolNote(
                         title: "Audio Pairing & Firmware Updates",
@@ -115,8 +125,8 @@ public struct AboutView: View {
     }
 
     private var appVersionString: String {
-        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2"
         return "\(short) (\(build))"
     }
 }

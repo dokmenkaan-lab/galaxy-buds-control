@@ -16,6 +16,7 @@ public protocol SettingsStoreProtocol: AnyObject {
     var notificationPreferences: NotificationPreferences { get set }
     var lastConnectedPeripheralID: UUID? { get set }
     var lastConnectedDeviceName: String? { get set }
+    var lastConnectedModel: GalaxyBudsModel? { get set }
 
     /// Loads the last applied control state for a specific peripheral UUID.
     func loadControlState(for peripheralID: UUID) -> BudsControlState?

@@ -97,7 +97,7 @@ public struct SettingsView: View {
                     Text("Auto Reconnect")
                         .font(.system(size: 16))
                         .foregroundStyle(palette.primary)
-                    Text("Automatically restore the BLE link to your last paired Galaxy Buds2 Pro")
+                    Text("Automatically restore the BLE link to your last paired Galaxy Buds")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.secondary)
                 }

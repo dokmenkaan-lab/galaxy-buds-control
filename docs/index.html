@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content =
+        localStorage.getItem("color-scheme") ?? "light dark";
+    } catch {}
+  </script>
+  <title>Galaxy Buds Control — iOS için Beyaz &amp; Kara BLE Denetleyici</title>
+  <meta name="description" content="Samsung Galaxy Buds 2, 3, 4, FE ve tüm Pro sürümleri için saf Beyaz ve saf Siyah, tamamen kutusuz yerel iOS BLE denetleyici. Ücretsiz AltStore, SideStore ve Feather kaynağı.">
+  <meta property="og:title" content="Galaxy Buds Control">
+  <meta property="og:description" content="Samsung Galaxy Buds 2, 3, 4, FE ve tüm Pro modelleri için yerel iOS BLE denetleyici. Saf Beyaz ve Siyah.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://dokmenkaan-lab.github.io/galaxy-buds-control/">
+  <meta property="og:image" content="https://dokmenkaan-lab.github.io/galaxy-buds-control/icon-light.png">
+  <link rel="icon" type="image/png" href="icon-light.png" media="(prefers-color-scheme: light)">
+  <link rel="icon" type="image/png" href="icon-dark.png" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="icon-light.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">İçeriğe geç</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Galaxy Buds Control">
+        <img class="brand-icon icon-for-light" src="icon-light.png" alt="" width="28" height="28">
+        <img class="brand-icon icon-for-dark" src="icon-dark.png" alt="" width="28" height="28">
+        <span class="brand-name">Galaxy Buds Control</span>
+        <span class="brand-ver">2.0</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Ana menü">
+        <a href="#models" data-i18n="navModels">Modeller</a>
+        <a href="#install" data-i18n="navInstall">Kurulum</a>
+        <a href="#matrix" data-i18n="navMatrix">Uyumluluk</a>
+        <a href="#protocol" data-i18n="navProtocol">Protokol</a>
+        <a href="https://github.com/dokmenkaan-lab/galaxy-buds-control" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="header-controls">
+        <button type="button" id="lang-toggle" class="text-toggle" aria-label="Dili değiştir / Switch language">
+          <span class="lang-tr" aria-hidden="true">EN</span>
+          <span class="lang-en" aria-hidden="true">TR</span>
+        </button>
+
+        <span class="ctrl-sep" aria-hidden="true">/</span>
+
+        <button type="button" id="theme-toggle" class="text-toggle theme-toggle">
+          <span class="when-light">
+            <span class="dot dot-solid" aria-hidden="true"></span>
+            <span data-i18n="switchToBlack">Kara</span>
+          </span>
+          <span class="when-dark">
+            <span class="dot dot-ring" aria-hidden="true"></span>
+            <span data-i18n="switchToWhite">Beyaz</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 1. HERO -->
+    <section id="top" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow" data-i18n="heroEyebrow">iOS 17+ · Swift 6 · CoreBluetooth BLE · Açık Kaynak</p>
+          <h1 data-i18n="heroTitle">Galaxy Buds.<br>iPhone için.</h1>
+          <p class="lead" data-i18n="heroLead">
+            Samsung Galaxy Buds 2, 3, 4, FE ve tüm Pro sürümleri için saf Beyaz ve saf Siyah yerel iOS denetleyici.
+            Kutusuz, reklamsız, tamamen ücretsiz.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn-primary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.0/GalaxyBudsControl.ipa" data-i18n="downloadIpa">
+              IPA İndir (v2.0)
+            </a>
+            <a class="btn-secondary" href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json" data-i18n="addAltstore">
+              AltStore'a Ekle
+            </a>
+          </div>
+
+          <div class="inline-links">
+            <a href="https://intradeus.github.io/http-protocol-redirector?r=sidestore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">SideStore</a>
+            <span class="sep" aria-hidden="true">·</span>
+            <a href="https://intradeus.github.io/http-protocol-redirector?r=feather://source/https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">Feather</a>
+            <span class="sep" aria-hidden="true">·</span>
+            <a href="https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json" target="_blank" rel="noopener">JSON</a>
+            <span class="sep" aria-hidden="true">·</span>
+            <a href="https://github.com/dokmenkaan-lab/galaxy-buds-control" target="_blank" rel="noopener" data-i18n="sourceCode">Kaynak Kodu</a>
+          </div>
+        </div>
+
+        <!-- Open Monochrome Earbud Stage (Zero Boxes) -->
+        <div class="hero-stage" aria-live="polite">
+          <div class="stage-visual" id="stage-visual" data-form="bladeStem" data-blade="false">
+            <!-- Pebble Illustration (Buds Pro, Buds2, Buds2 Pro, Buds FE) -->
+            <svg class="art art-pebble" viewBox="0 0 360 280" fill="none" role="img" aria-label="Pebble form Galaxy Buds illustration">
+              <!-- Ground reflection hairline -->
+              <line x1="76" y1="244" x2="284" y2="244" stroke="currentColor" stroke-opacity="0.14" stroke-width="1"/>
+              <!-- Open square clamshell case outline -->
+              <path d="M104 128 C104 114, 115 104, 130 104 L230 104 C245 104, 256 114, 256 128 L256 200 C256 218, 242 232, 224 232 L136 232 C118 232, 104 218, 104 200 Z" stroke="currentColor" stroke-width="1.75"/>
+              <!-- Open lid arc -->
+              <path d="M110 116 C112 72, 134 44, 180 44 C226 44, 248 72, 250 116" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.72"/>
+              <!-- Hinge hairline -->
+              <line x1="128" y1="128" x2="232" y2="128" stroke="currentColor" stroke-width="1" stroke-opacity="0.28"/>
+              <!-- Case LED pinhole -->
+              <circle cx="180" cy="182" r="2.5" fill="currentColor"/>
+              <!-- Left Pebble Bud -->
+              <g class="bud-left">
+                <ellipse cx="145" cy="144" rx="22" ry="26" fill="var(--bg)" stroke="currentColor" stroke-width="1.8"/>
+                <ellipse cx="145" cy="142" rx="11" ry="14" stroke="currentColor" stroke-width="1" stroke-opacity="0.32"/>
+                <circle cx="145" cy="133" r="2.2" fill="currentColor" fill-opacity="0.55"/>
+              </g>
+              <!-- Right Pebble Bud -->
+              <g class="bud-right">
+                <ellipse cx="215" cy="144" rx="22" ry="26" fill="var(--bg)" stroke="currentColor" stroke-width="1.8"/>
+                <ellipse cx="215" cy="142" rx="11" ry="14" stroke="currentColor" stroke-width="1" stroke-opacity="0.32"/>
+                <circle cx="215" cy="133" r="2.2" fill="currentColor" fill-opacity="0.55"/>
+              </g>
+            </svg>
+
+            <!-- Blade-Stem Illustration (Buds3, Buds3 Pro, Buds3 FE, Buds4, Buds4 Pro) -->
+            <svg class="art art-blade" viewBox="0 0 360 280" fill="none" role="img" aria-label="Blade-Stem form Galaxy Buds illustration">
+              <line x1="76" y1="244" x2="284" y2="244" stroke="currentColor" stroke-opacity="0.14" stroke-width="1"/>
+              <!-- Vertical translucent-lid charging case silhouette -->
+              <path d="M114 134 L246 134 L246 198 C246 218, 230 232, 210 232 L150 232 C130 232, 114 218, 114 198 Z" stroke="currentColor" stroke-width="1.75"/>
+              <!-- Opened vertical lid -->
+              <path d="M116 134 L116 74 C116 54, 132 40, 152 40 L208 40 C228 40, 244 54, 244 74 L244 134" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.55" stroke-dasharray="4 4"/>
+              <circle cx="180" cy="198" r="2.5" fill="currentColor"/>
+              <!-- Left Blade-Stem Bud -->
+              <g class="bud-left">
+                <path d="M138 112 C138 98, 152 92, 163 98 C169 102, 170 112, 166 118 L158 178 C157 183, 151 183, 149 178 L142 126 C139 122, 138 117, 138 112 Z" fill="var(--bg)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                <!-- Blade Light strip (illuminates on Buds3 Pro) -->
+                <line class="blade-strip" x1="150" y1="126" x2="153" y2="170" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              </g>
+              <!-- Right Blade-Stem Bud -->
+              <g class="bud-right">
+                <path d="M222 112 C222 98, 208 92, 197 98 C191 102, 190 112, 194 118 L202 178 C203 183, 209 183, 211 178 L218 126 C221 122, 222 117, 222 112 Z" fill="var(--bg)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                <line class="blade-strip" x1="210" y1="126" x2="207" y2="170" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="stage-meta">
+            <span class="stage-model-name" id="stage-model-name">Galaxy Buds4 Pro</span>
+            <span class="stage-model-code" id="stage-model-code">SM-R640</span>
+          </div>
+          <p class="stage-caption" id="stage-caption"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. INTERACTIVE MODEL EXPLORER (ZERO BOXES, PURE HAIRLINES) -->
+    <section id="models" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-label" data-i18n="modelsLabel">9 MODEL · TEK UYGULAMA</p>
+          <h2 data-i18n="modelsTitle">Buds 2, 3, 4 ve tüm Pro sürümleri.</h2>
+        </div>
+
+        <div class="model-tabs" role="tablist" aria-label="Galaxy Buds Modelleri" id="model-tabs">
+          <!-- Populated by app.js with all 9 models -->
+        </div>
+
+        <dl class="spec-list" id="model-specs">
+          <div class="spec-row">
+            <dt data-i18n="specCode">Model Kodu</dt>
+            <dd id="spec-code" class="mono">SM-R640</dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="specForm">Kasa ve Gövde</dt>
+            <dd id="spec-form"></dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="specNoise">Gürültü Kontrolü</dt>
+            <dd id="spec-noise"></dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="specEq">Ekolayzer</dt>
+            <dd id="spec-eq"></dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="specGesture">Kontrol Hareketleri</dt>
+            <dd id="spec-gesture"></dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="specExtra">Öne Çıkanlar</dt>
+            <dd id="spec-extra"></dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="specColors">Algılanan Renk Kimlikleri</dt>
+            <dd id="spec-colors"></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- 3. DESIGN PRINCIPLES (TYPOGRAPHIC HAIRLINE LIST) -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-label" data-i18n="designLabel">TASARIM İLKESİ</p>
+          <h2 data-i18n="designTitle">Kutu yok. Renk karmaşası yok.<br>Ya Beyaz, ya Kara.</h2>
+        </div>
+
+        <div class="principle-list">
+          <article class="principle-row">
+            <span class="principle-index mono">01</span>
+            <h3 data-i18n="p1Title">Sadece Beyaz ve Kara</h3>
+            <p data-i18n="p1Body">Mavi, yeşil, mor tema veya vurgu rengi özelleştirmesi yok. Uygulama ve bu web sitesi yalnızca saf Beyaz (#FFFFFF) ve saf Siyah (#000000) modlarında çalışır.</p>
+          </article>
+
+          <article class="principle-row">
+            <span class="principle-index mono">02</span>
+            <h3 data-i18n="p2Title">Sıfır Kutu, İnce Ayırıcılar</h3>
+            <p data-i18n="p2Body">Panel kartları ve köşeli kutular yerine geniş boşluk, 1 piksel saç teli ayırıcılar, büyük tipografi ve tam genişlikli yerel iOS kontrolleri.</p>
+          </article>
+
+          <article class="principle-row">
+            <span class="principle-index mono">03</span>
+            <h3 data-i18n="p3Title">Canlı Bağlantı Ekranı</h3>
+            <p data-i18n="p3Body">Kapağı açtığınızda yay fiziğiyle açılan alt sayfa; Pebble veya Blade-Stem çizimi, Sol/Sağ/Kutu pili, Bluetooth sinyali ve bağlandığında akıcı ANC kontrolleri.</p>
+          </article>
+
+          <article class="principle-row">
+            <span class="principle-index mono">04</span>
+            <h3 data-i18n="p4Title">%100 Açık Apple API'leri</h3>
+            <p data-i18n="p4Body">Swift 6, SwiftUI, MVVM ve CoreBluetooth. Özel Apple API'si yok, ek yetkilendirme (entitlement) yok — ücretsiz Apple ID ile tek App ID kullanır.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. INSTALL / ALTSTORE / SIDESTORE / FEATHER -->
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-label" data-i18n="installLabel">ÜCRETSİZ KURULUM</p>
+          <h2 data-i18n="installTitle">AltStore, SideStore, Feather veya doğrudan IPA.</h2>
+        </div>
+
+        <!-- Copyable AltStore Source Row (No Box — Hairline Only) -->
+        <div class="source-bar">
+          <div class="source-meta">
+            <span class="source-label" data-i18n="sourceUrlLabel">ALTSTORE / SIDESTORE / FEATHER KAYNAK ADRESİ</span>
+            <code id="altstore-url" class="source-url">https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json</code>
+          </div>
+
+          <span class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="altstore-url" aria-label="AltStore kaynak adresini kopyala" data-i18n-aria="copyAria">
+              <svg class="icon-copy" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <rect x="7" y="7" width="9" height="9" rx="1.5"/>
+                <path d="M4 13V5.5A1.5 1.5 0 0 1 5.5 4H13"/>
+              </svg>
+              <svg class="icon-check" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4.5 10.5L8.2 14.2L15.8 6.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="copy-text" data-i18n="copyBtn">Kopyala</span>
+            </button>
+            <span class="tip" role="status"></span>
+          </span>
+        </div>
+
+        <ol class="step-list">
+          <li class="step-row">
+            <span class="step-num mono">01</span>
+            <div>
+              <h3 data-i18n="step1Title">Kaynağı ekleyin veya IPA indirin</h3>
+              <p data-i18n="step1Body">AltStore, SideStore veya Feather uygulamasında Sources → + ekranına yukarıdaki adresi yapıştırın ya da v2.0 imzasız .ipa dosyasını doğrudan indirip yükleyin.</p>
+            </div>
+          </li>
+          <li class="step-row">
+            <span class="step-num mono">02</span>
+            <div>
+              <h3 data-i18n="step2Title">iPhone Bluetooth ayarlarından eşleyin</h3>
+              <p data-i18n="step2Body">Ses aktarımı (A2DP) için kulaklığınızı bir kez iOS Ayarlar → Bluetooth üzerinden eşleştirin.</p>
+            </div>
+          </li>
+          <li class="step-row">
+            <span class="step-num mono">03</span>
+            <div>
+              <h3 data-i18n="step3Title">Kapağı açın ve kontrol edin</h3>
+              <p data-i18n="step3Body">Galaxy Buds Control kulaklığınızı otomatik olarak algılar, modeli tanır ve ANC, Adaptif mod, 9-bant EQ ve canlı pil bilgilerini sunar.</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="install-actions">
+          <a class="btn-primary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.0/GalaxyBudsControl.ipa" data-i18n="downloadIpa">IPA İndir (v2.0)</a>
+          <a class="btn-secondary" href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">AltStore</a>
+          <a class="btn-secondary" href="https://intradeus.github.io/http-protocol-redirector?r=sidestore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">SideStore</a>
+          <a class="btn-secondary" href="https://intradeus.github.io/http-protocol-redirector?r=feather://source/https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">Feather</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. FULL COMPATIBILITY MATRIX (MODERN WEB GUIDANCE RESPONSIVE TABLE — ZERO BOXES) -->
+    <section id="matrix" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-label" data-i18n="matrixLabel">DONANIM MATRİSİ</p>
+          <h2 data-i18n="matrixTitle">Tüm desteklenen sürümler.</h2>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="compat-caption" class="table-wrapper">
+          <table class="compat-table" id="compat-table">
+            <caption id="compat-caption" class="sr-only" data-i18n="matrixCaption">Samsung Galaxy Buds model uyumluluk tablosu</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="colModel">Model</th>
+                <th scope="col" data-i18n="colCode">Kod</th>
+                <th scope="col" data-i18n="colForm">Form</th>
+                <th scope="col" data-i18n="colNoise">Gürültü Kontrolü</th>
+                <th scope="col" data-i18n="colEq">Ekolayzer</th>
+                <th scope="col" data-i18n="colSpecial">Özel Özellikler</th>
+              </tr>
+            </thead>
+            <tbody id="compat-tbody">
+              <!-- Populated from shared MODELS dataset in app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. BLE PROTOCOL TRANSPARENCY -->
+    <section id="protocol" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-label" data-i18n="protoLabel">TEKNİK ŞEFFAFLIK</p>
+          <h2 data-i18n="protoTitle">Doğrudan BLE protokolü ve iOS sınırları.</h2>
+        </div>
+
+        <dl class="spec-list">
+          <div class="spec-row">
+            <dt data-i18n="protoPipeTitle">Samsung BLE GATT Kanalı</dt>
+            <dd data-i18n="protoPipeBody">Servis A7A473E9 ve yazma karakteristiği A7A48311 üzerinden FD…DD CRC-16/XMODEM çerçeveleriyle doğrudan ANC, Adaptif mod, Ortam Sesi, 9-bant EQ, Hareketler, Blade Lights, Kulaklık Bul ve Sıfırlama komutları gönderilir.</dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="protoTelTitle">Canlı Pil, Yazılım ve RSSI</dt>
+            <dd data-i18n="protoTelBody">Sol, Sağ ve Kutu pil yüzdeleri Bluetooth Battery Service (0x180F / 0x2904 / 0x2BED) ve Samsung Easy Setup BLE yayınlarından (0x0075); model ve firmware bilgisi Device Information Service (0x180A) üzerinden okunur.</dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="protoLimitTitle">Geri Okuma Sınırı (iOS)</dt>
+            <dd data-i18n="protoLimitBody">Samsung kulaklık yazılımları anlık ayar durum paketlerini (0x60/0x61) Bluetooth Classic RFCOMM/SPP üzerinden gönderir; iOS bu kanalı yalnızca MFi cihazlara açar. Uygulama A7A48322 bildirimlerini dinler ve uyguladığınız ayarları cihaz bazında yerel olarak saklar.</dd>
+          </div>
+          <div class="spec-row">
+            <dt data-i18n="protoExcludedTitle">Kapsam Dışı Olanlar</dt>
+            <dd data-i18n="protoExcludedBody">Kablosuz yazılım güncellemesi (FOTA) ve Samsung Seamless Codec (SSC), kapalı SPP hatlarına bağlı olduğu için bilinçli olarak hariç tutulmuştur.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-top">
+        <span class="footer-brand">Galaxy Buds Control</span>
+        <div class="footer-links">
+          <a href="https://github.com/dokmenkaan-lab/galaxy-buds-control" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases" target="_blank" rel="noopener" data-i18n="releases">Sürümler</a>
+          <a href="https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json" target="_blank" rel="noopener">AltStore JSON</a>
+          <a href="https://github.com/dokmenkaan-lab/galaxy-buds-control/blob/main/LICENSE" target="_blank" rel="noopener">MIT</a>
+        </div>
+      </div>
+      <p class="disclaimer" data-i18n="disclaimer">
+        Bağımsız ve açık kaynaklı bir projedir. Samsung Electronics veya Apple Inc. ile hiçbir bağlantısı, ortaklığı veya sponsorluğu yoktur.
+      </p>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

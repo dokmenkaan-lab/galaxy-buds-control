@@ -70,11 +70,13 @@ public struct ConnectionBottomSheet: View {
             headerSection
                 .padding(.horizontal, LayoutMetrics.horizontalPadding)
 
-            // Centerpiece: Large Animated Galaxy Buds2 Pro Charging Case + Opening Lid
+            // Centerpiece: Large Animated Galaxy Buds Charging Case + Opening Lid
             GalaxyBudsIllustrationView(
                 style: .caseWithOpeningLid(
                     lidOpenProgress: lidOpenProgress,
-                    isConnected: session.isConnected
+                    isConnected: session.isConnected,
+                    formFactor: session.activeModel.formFactor,
+                    hasBladeLight: session.capabilities.supportsBladeLights
                 )
             )
             .padding(.top, 12)
@@ -104,7 +106,7 @@ public struct ConnectionBottomSheet: View {
                         }
 
                         MonochromeSegmentedControl(
-                            options: ListeningMode.allCases,
+                            options: session.capabilities.supportedListeningModes,
                             selection: session.controls.listeningMode,
                             title: { $0.shortTitle },
                             onSelect: { mode in
@@ -195,7 +197,7 @@ public struct ConnectionBottomSheet: View {
                         ProgressView()
                             .scaleEffect(0.75)
                             .tint(palette.primary)
-                        Text("Searching for Galaxy Buds2 Pro…")
+                        Text("Searching for Galaxy Buds…")
                             .font(.system(size: 14, weight: .regular))
                             .foregroundStyle(palette.secondary)
                     } else {
@@ -278,11 +280,9 @@ public struct ConnectionBottomSheet: View {
                             Text(device.name)
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(palette.primary)
-                            if let color = device.colorVariant {
-                                Text(color.displayName)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(palette.secondary)
-                            }
+                            Text(device.colorName.map { "\(device.model.modelNumber) · \($0)" } ?? device.model.modelNumber)
+                                .font(.system(size: 12))
+                                .foregroundStyle(palette.secondary)
                         }
 
                         Spacer()

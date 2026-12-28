@@ -49,7 +49,8 @@ public enum InboundBudsEvent: Sendable, Equatable {
         leftCharging: ChargingState?,
         rightCharging: ChargingState?,
         caseCharging: ChargingState?,
-        colorVariant: Buds2ProColorVariant?
+        detectedModel: GalaxyBudsModel?,
+        colorName: String?
     )
     case versionInfo(leftFirmware: String, rightFirmware: String)
     case noiseControlChanged(ListeningMode)
@@ -72,11 +73,11 @@ public enum BudsBluetoothError: LocalizedError, Sendable, Equatable {
         case .bluetoothUnavailable:
             return "Bluetooth is currently unavailable or powered off."
         case .notConnected:
-            return "Galaxy Buds2 Pro are not connected."
+            return "Galaxy Buds are not connected."
         case .controlCharacteristicUnavailable:
             return "The Samsung BLE control channel (A7A473E9) was not exposed by this peripheral."
         case .peripheralNotFound:
-            return "The selected Galaxy Buds2 Pro peripheral could not be found."
+            return "The selected Galaxy Buds peripheral could not be found."
         case .writeFailed(let detail):
             return "Failed to send command over BLE: \(detail)"
         }

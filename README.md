@@ -1,116 +1,62 @@
 # Galaxy Buds Control
 
-A native iOS application for controlling **Samsung Galaxy Buds2 Pro (`SM-R510`)** directly over **Bluetooth Low Energy (BLE)** using exclusively public Apple APIs.
+**Native iOS BLE Controller for Samsung Galaxy Buds 2, 3, 4, FE & Pro Series**
 
-Designed with strict Apple Human Interface minimalism: pure **White** and **Black** monochrome modes, generous whitespace, display-scale hairline separators, refined typography, fluid spring physics, and a bespoke animated connection sheet.
-
----
-
-## Highlights
-
-- **Monochrome Design System** — Strictly **White (`#FFFFFF`)** and **Black (`#000000`)** appearance modes. Zero chromatic themes, zero boxed dashboard cards, custom monochrome toggles, full-width controls, and 1-physical-pixel Retina hairlines.
-- **Signature Connection Experience** — Custom spring-animated bottom sheet triggered automatically when Galaxy Buds2 Pro are discovered nearby:
-  - Procedural vector illustration of Galaxy Buds2 Pro (`SM-R510`) and its clamshell charging case with animated lid-opening kinematics
-  - Live device name, Bluetooth RSSI signal bars, and Left / Right / Case battery telemetry
-  - Smooth spring transition to an animated green checkmark + **Connected** state, immediately revealing Active Noise Control and live battery indicators
-  - Interactive swipe-to-dismiss gesture with rubber-band physics
-- **Direct BLE Communication (`CoreBluetooth`)**
-  - Automatic discovery (Samsung `0x0075` Easy Setup advertisements, `A7A473E9` service data, and system-paired peripheral retrieval)
-  - Automatic reconnection to your last paired peripheral
-  - Live RSSI polling & signal history sparkline
-  - Live Left, Right, and Case battery levels & charging state tracking
-  - Firmware, model, hardware/software revision, and color finish detection
-  - Live filterable & exportable BLE/protocol TX/RX hex diagnostic logs
-- **Complete Galaxy Buds2 Pro Controls**
-  - **Active Noise Cancellation (ANC)**, **Ambient Sound**, and **Off**
-  - **ANC with One Earbud**
-  - **Ambient Sound Level** (Low / Medium / High), **Extra High Ambient Volume**, and **Ambient Sound During Calls**
-  - **Voice Detect** (on/off + conversation end timer: 5s / 10s / 15s)
-  - **Equalizer** — Normal, Bass Boost, Soft, Dynamic, Clear, Treble Boost with live active preset display & minimalist monochrome contour preview
-  - **Touch Controls** — Master touch lock, 6 individual gesture toggles, Left/Right Touch & Hold action mapping, noise-mode cycle selection, and Double-Tap Earbud Edge for Volume
-  - **Find My Earbuds** — Audible chirp start/stop with independent Left/Right mute controls
-  - **Device Reset** — Factory reset (`0x50`) with mandatory two-step confirmation
-- **Local Notifications (`UserNotifications`)**
-  - Connected, Disconnected, Low Battery (debounced at 20%), Charging Started, and Charging Completed
+Website: **[dokmenkaan-lab.github.io/galaxy-buds-control](https://dokmenkaan-lab.github.io/galaxy-buds-control/)**  
+AltStore / SideStore / Feather Source: `https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json`  
+Latest IPA (`v2.0`): [Download `GalaxyBudsControl.ipa`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.0/GalaxyBudsControl.ipa)
 
 ---
 
-## Architecture
+## Design Philosophy
 
-Built with **Swift 6** (`SWIFT_STRICT_CONCURRENCY = complete`), **SwiftUI**, **Observation (`@Observable`)**, **CoreBluetooth**, **Async/Await**, **Clean Architecture**, and **MVVM**.
-
-```text
-GalaxyBudsControl/
-├── App/                  # @main entry point, AppContainer (DI), RootView
-├── Domain/
-│   ├── Models/           # Immutable Sendable value types (Battery, Controls, DeviceInfo, Logs, Theme)
-│   └── Protocols/        # Protocol abstractions for BLE, Settings, Notifications, Haptics
-├── Core/
-│   ├── Protocol/         # Verified GATT UUIDs, CRC-16/XMODEM, FD…DD codec, Buds2 Pro commands & parsers
-│   ├── Bluetooth/        # Swift 6 CoreBluetoothService + BAS 0x2BED / trend charging tracker
-│   └── Services/         # LocalNotificationService, UserDefaultsSettingsStore, HapticEngine
-├── DesignSystem/         # MonochromeTheme, HairlineDivider, MonochromeStyles, GalaxyBudsIllustrationView
-├── ViewModels/           # BudsSessionViewModel, DeviceDiagnosticsViewModel, SettingsViewModel
-└── Views/
-    ├── Connection/       # Signature animated ConnectionBottomSheet
-    ├── Home/             # Minimalist artwork, connection status, battery levels, listening mode
-    ├── Controls/         # ANC, Ambient, Voice Detect, Equalizer, Touch Controls, Find My Earbuds, Reset
-    ├── Device/           # Firmware, Bluetooth GATT info, RSSI + sparkline, live device logs
-    └── Settings/         # Strictly Appearance (White/Black), Auto Reconnect, Notifications, About
-```
+- **Strict Monochrome (White & Black Only):** Pure White (`#FFFFFF`) and Pure Black (`#000000`) appearance modes — zero blue/green/purple/accent themes, zero Material Design, zero Samsung One UI styling.
+- **Zero Boxed Cards:** No rounded dashboard card grids; built around generous whitespace, 1px hairline separators, large Apple typography, and full-width native controls.
+- **Signature Connection Sheet:** Spring-animated bottom sheet with procedural **Pebble** and **Blade-Stem** earbud artwork, case lid opening animation, live Left/Right/Case battery telemetry, RSSI signal, and smooth connected transition revealing ANC & battery controls.
+- **100% Public Apple APIs:** Swift 6 (`SWIFT_STRICT_CONCURRENCY = complete`), SwiftUI, MVVM, CoreBluetooth, Async/Await, UserNotifications, zero private APIs, zero special entitlements.
 
 ---
 
-## BLE Wire Protocol & iOS Platform Limitations
+## Supported Models
 
-Galaxy Buds Control uses **zero private Apple APIs** and communicates solely through Apple's public `CoreBluetooth` framework.
-
-### What Works Over Public iOS BLE
-
-| Capability | BLE Channel / Standard | Direction |
-| --- | --- | --- |
-| ANC, Ambient, Voice Detect, EQ, Touch Controls, Find My Earbuds, Reset | Samsung Vendor GATT Pipe (`A7A473E9-19C6-491B-AEA6-7EA92B8F043A`, Write `A7A48311-…`) using `FD \| size(2, LE) \| msgID \| payload \| CRC16-XMODEM(2, LE) \| DD` | iPhone → Buds2 Pro |
-| Left, Right & Case Battery Levels | Standard GATT Battery Service (`0x180F` / `0x2A19` + `0x2904` location descriptors `0x010D` / `0x010E` / `0x0110`) & Samsung Easy Setup BLE Advertisements (Company ID `0x0075`) | Buds2 Pro → iPhone (Live) |
-| Charging State | Bluetooth BAS v1.1 (`0x2BED`) when exposed, Samsung `0x60`/`0x61` charging bitmask when emitted, and monotonic battery-delta inference | Buds2 Pro → iPhone |
-| Model, Firmware & Revisions | Standard GATT Device Information Service (`0x180A`: `0x2A24`–`0x2A29`) + Samsung `0x63` request | Buds2 Pro → iPhone |
-| Signal Strength & Lid-Open Popup | Live `CBPeripheral.readRSSI()` + Samsung `0x0075` Easy Setup popup/scan-response frames | Buds2 Pro → iPhone (Live) |
-
-### Documented Protocol Limitations on iOS
-
-Due to architectural boundaries between Samsung's Galaxy Buds2 Pro firmware and iOS's public Bluetooth sandbox, the following behaviors cannot be bypassed without private APIs or MFi entitlements:
-
-1. **Inbound Control-State Readback (RFCOMM/SPP-Only on Current Firmware)**
-   - Samsung's Buds2 Pro firmware executes incoming `FD … DD` settings written to `A7A48311`, but emits asynchronous state snapshots (`0x60` Status Updated, `0x61` Extended Status Updated, `0x42` Universal ACK, `0x77` Noise Control Update) exclusively over Bluetooth Classic RFCOMM/SPP (`2e73a4ad-332d-41fc-90e2-16bef06523f2`).
-   - Apple restricts Classic RFCOMM on iOS to MFi-certified accessories via `ExternalAccessory`.
-   - **How Galaxy Buds Control handles this:** The app still subscribes to `A7A48322` notifications and includes a complete `FD … DD` frame reassembler and status parser (`Buds2ProStatusParser`) for forward compatibility, while persistently caching your last applied control state per peripheral UUID. Changes made physically via the earbud touchpads cannot be read back until Bluetooth Classic SPP is available.
-2. **Bluetooth Classic Audio Pairing (A2DP / HFP)**
-   - Public `CoreBluetooth` manages BLE data connections only. Initial audio pairing must be performed in **iOS Settings → Bluetooth** so iOS routes audio to the earbuds.
-3. **Factory Reset Over BLE (`0x50`)**
-   - The app implements and sends the exact Samsung `0x50` reset frame behind a mandatory confirmation dialog. Depending on firmware build (e.g., `R510XXU0AZD1`), the earbuds may ignore `0x50` outside an authenticated Classic SPP session. In that case, use the hardware reset fallback (place both earbuds in the charging case and press and hold both touchpads for 7+ seconds).
-4. **Charging State Granularity**
-   - When a firmware revision does not expose Bluetooth BAS v1.1 `0x2BED` or emit `0x60`/`0x61` frames over BLE, charging state is inferred from successive battery level deltas rather than instantaneous pin-contact events.
-5. **Unsupported Proprietary Samsung Features**
-   - **Firmware Updates (FOTA):** Requires Classic SPP binary streaming and Samsung's signed FOTA pipeline.
-   - **Samsung Seamless Codec (SSC) 24-bit Audio & 360 Audio Head Tracking:** Exclusive to Samsung Galaxy phones running One UI; iOS streams standard AAC over A2DP.
+| Model | Code | Form Factor | ANC / Ambient / Adaptive | Equalizer | Extra Features |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Galaxy Buds Pro** | `SM-R190` | Pebble | ANC (2-step), Ambient (4-step) | 6 Presets | Voice Detect, Edge Double-Tap Volume |
+| **Galaxy Buds2** | `SM-R177` | Pebble | ANC, Ambient (3-step) | 6 Presets | Per-Gesture Touch Lock, Edge Double-Tap Volume |
+| **Galaxy Buds2 Pro** | `SM-R510` | Pebble | ANC, Ambient (3-step + Extra High) | 6 Presets | Voice Detect, Per-Gesture Touch Lock, Edge Volume |
+| **Galaxy Buds FE** | `SM-R400N` | Pebble | ANC, Ambient (3-step) | 6 Presets | Per-Gesture Touch Lock, Edge Double-Tap Volume |
+| **Galaxy Buds3** | `SM-R530` | Blade-Stem | ANC (5-step), Ambient (3-step) | 6 Presets + 9-Band Custom | Pinch & Swipe Volume, Pause When Removed |
+| **Galaxy Buds3 Pro** | `SM-R630` | Blade-Stem | ANC (5-step), Ambient (5-step + Extra), Adaptive | 6 Presets + 9-Band Custom | Voice & Siren Detect, Adaptive Volume, **Blade Lights**, Pinch & Swipe |
+| **Galaxy Buds3 FE** | `SM-R420` | Blade-Stem | ANC (5-step), Ambient (3-step) | 6 Presets + 9-Band Custom | Pinch & Swipe Volume, Pause When Removed |
+| **Galaxy Buds4** | `SM-R540` | Blade-Stem | ANC (5-step), Ambient (3-step) | 6 Presets + 9-Band Custom | Adaptive Volume, Pinch & Swipe Volume, Pause When Removed |
+| **Galaxy Buds4 Pro** | `SM-R640` | Blade-Stem | ANC (5-step), Ambient (5-step + Extra), Adaptive | 6 Presets + 9-Band Custom | Voice & Siren Detect, Adaptive Volume, Pinch & Swipe |
 
 ---
 
-## AltStore / SideStore / Feather Source
+## Installation (AltStore, SideStore, Feather)
 
-Add this source URL in **Sources → `+`** inside **AltStore**, **SideStore**, or **Feather**:
-
-```text
-https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json
-```
-
-See **[BUILD.md](BUILD.md)** for full Xcode, command-line unsigned `.ipa` packaging (`scripts/build_ipa.sh`), GitHub Actions CI, and sideloading instructions for **AltStore**, **SideStore**, and **Feather**.
-
-The app requires **zero special entitlements** (no App Groups, no Push Notification entitlement, no App Extensions), so it installs smoothly with a single free Apple ID App ID.
+1. Copy the AltStore Source URL:
+   ```
+   https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json
+   ```
+2. Open **AltStore**, **SideStore**, or **Feather** → **Sources** → **+** → paste the URL and install **Galaxy Buds Control**.
+3. Alternatively, download `GalaxyBudsControl.ipa` directly from [GitHub Releases](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/latest) and sideload it manually.
+4. Pair your earbuds for audio in **iOS Settings → Bluetooth**, then open **Galaxy Buds Control** for direct BLE telemetry and controls.
 
 ---
 
-## Disclaimer & License
+## iOS BLE Protocol Notes
 
-Released under the [MIT License](LICENSE).
+- **Supported over Direct BLE GATT (`A7A473E9` / `A7A48311`):** Listening Mode (`0x78`), ANC Strength (`0x83`), ANC with One Earbud (`0x6F`), Ambient Volume (`0x84`), Extra High Ambient (`0x96`), Ambient During Calls (`0x8B`), Voice Detect (`0x7A`/`0x7B`), Siren Detect (`0xDE`), Adaptive Volume (`0xD9`), Pause Media When Removed (`0x6C`), Equalizer (`0x86`), 9-Band Custom EQ (`0x89`), Touch/Pinch Controls & Blade Lights (`0x90`), Hold Actions (`0x92`), Hold Noise Cycle (`0x79`), Edge Double-Tap Volume (`0x95`), Find My Earbuds (`0xA0`/`0xA1`/`0xA2`), and Factory Reset (`0x50`).
+- **Live Telemetry:** Battery levels via Bluetooth Battery Service (`0x180F` + `0x2904` + BAS v1.1 `0x2BED`) and Samsung Easy Setup BLE advertisements (`0x0075`); model & firmware via Device Information Service (`0x180A`); live RSSI graph.
+- **Platform Boundary:** Samsung firmware broadcasts live inbound settings sync (`0x60`/`0x61`) over Bluetooth Classic RFCOMM/SPP (restricted to MFi on iOS). The app subscribes to `A7A48322` for forward compatibility and caches applied settings per peripheral UUID.
 
-Galaxy Buds Control is an independent, unofficial open-source project. It is not affiliated with, endorsed by, or sponsored by Samsung Electronics or Apple Inc. *Samsung* and *Galaxy Buds* are trademarks of Samsung Electronics Co., Ltd.
+---
+
+## Building from Source
+
+See [BUILD.md](BUILD.md) for Xcode build instructions and unsigned `.ipa` packaging (`scripts/build_ipa.sh`).
+
+## License
+
+MIT — see [LICENSE](LICENSE). Independent open-source project, not affiliated with Samsung Electronics or Apple Inc.

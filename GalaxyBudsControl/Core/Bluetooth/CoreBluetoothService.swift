@@ -266,12 +266,16 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         hasCompletedInitialDiscovery = false
 
         let discovered = discoveredDevices[peripheral.identifier]
+        let detectedModel = discovered?.model
+            ?? (peripheral.name.flatMap { GalaxyBudsModel.identify(advertisedName: $0) })
+            ?? .buds2Pro
         batteryState = discovered?.advertisedBattery ?? BudsBatteryState()
         deviceInfo = BudsDeviceInfo(
             peripheralID: peripheral.identifier,
-            name: discovered?.name ?? peripheral.name ?? "Galaxy Buds2 Pro",
-            modelNumber: "SM-R510",
-            colorVariant: discovered?.colorVariant
+            model: detectedModel,
+            name: discovered?.name ?? peripheral.name ?? detectedModel.displayName,
+            modelNumber: detectedModel.modelNumber,
+            colorName: discovered?.colorName
         )
         emit(.deviceInfoUpdated(deviceInfo))
         if batteryState.hasAnyReading {
@@ -283,27 +287,30 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         let connected = centralManager.retrieveConnectedPeripherals(withServices: GalaxyBudsUUIDs.retrievalServices)
         for peripheral in connected {
             let name = peripheral.name ?? ""
-            let lowered = name.lowercased()
-            let matchesName = lowered.contains("buds2 pro") || lowered.contains("sm-r510") || lowered.contains("galaxy buds")
+            let detectedByName = GalaxyBudsModel.identify(advertisedName: name)
+            let matchesName = detectedByName != nil || name.lowercased().contains("galaxy buds")
             let matchesKnown = discoveredPeripherals[peripheral.identifier] != nil
             guard matchesName || matchesKnown else { continue }
 
             discoveredPeripherals[peripheral.identifier] = peripheral
+            let resolvedModel = detectedByName ?? discoveredDevices[peripheral.identifier]?.model ?? .buds2Pro
             var entry = discoveredDevices[peripheral.identifier] ?? DiscoveredBudsDevice(
                 id: peripheral.identifier,
-                name: name.isEmpty ? "Galaxy Buds2 Pro" : name,
+                name: name.isEmpty ? resolvedModel.displayName : name,
+                model: resolvedModel,
                 rssi: -52,
                 isCaseLidOpen: true,
                 isSystemConnected: true
             )
             entry.isSystemConnected = true
+            entry.model = resolvedModel
             entry.lastSeen = Date()
             if !name.isEmpty {
                 entry.name = name
             }
             discoveredDevices[peripheral.identifier] = entry
             emit(.discoveredDeviceUpdated(entry))
-            log(.bluetooth, "Found system-paired peripheral: \(entry.name)")
+            log(.bluetooth, "Found system-paired peripheral: \(entry.name) (\(resolvedModel.modelNumber))")
         }
     }
 
@@ -416,9 +423,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
         discoveredPeripherals[peripheral.identifier] = peripheral
         let validRSSI = (rssi < 0 && rssi > -127) ? rssi : (discoveredDevices[peripheral.identifier]?.rssi ?? -65)
+        let resolvedModel = parsedAdv?.detectedModel
+            ?? discoveredDevices[peripheral.identifier]?.model
+            ?? (localName.flatMap { GalaxyBudsModel.identify(advertisedName: $0) })
+            ?? .buds2Pro
         let resolvedName = (localName?.isEmpty == false ? localName! : nil)
             ?? discoveredDevices[peripheral.identifier]?.name
-            ?? "Galaxy Buds2 Pro"
+            ?? resolvedModel.displayName
 
         var advBattery = discoveredDevices[peripheral.identifier]?.advertisedBattery
         if let parsedAdv, parsedAdv.hasBatteryReadings {
@@ -441,11 +452,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
 
         let isNewDiscovery = discoveredDevices[peripheral.identifier] == nil
+        let resolvedColor = parsedAdv?.colorName ?? discoveredDevices[peripheral.identifier]?.colorName
         let device = DiscoveredBudsDevice(
             id: peripheral.identifier,
             name: resolvedName,
+            model: resolvedModel,
             rssi: validRSSI,
-            colorVariant: parsedAdv?.colorVariant ?? discoveredDevices[peripheral.identifier]?.colorVariant,
+            colorName: resolvedColor,
             advertisedBattery: advBattery,
             isCaseLidOpen: (parsedAdv?.isLidOpenPopupInvited ?? false) || (discoveredDevices[peripheral.identifier]?.isCaseLidOpen ?? false),
             isSystemConnected: discoveredDevices[peripheral.identifier]?.isSystemConnected ?? false,
@@ -455,8 +468,8 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         emit(.discoveredDeviceUpdated(device))
 
         if isNewDiscovery {
-            let colorNote = device.colorVariant?.displayName ?? "Unknown Finish"
-            log(.bluetooth, "Discovered \(device.name) (\(colorNote), RSSI \(validRSSI) dBm)")
+            let colorNote = resolvedColor ?? "Standard"
+            log(.bluetooth, "Discovered \(device.name) [\(resolvedModel.modelNumber)] (\(colorNote), RSSI \(validRSSI) dBm)")
         }
 
         if currentConnectionState == .scanning {
@@ -725,8 +738,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         switch characteristic.uuid {
         case GalaxyBudsUUIDs.modelNumberCharacteristic:
             deviceInfo.modelNumber = text
+            if let detected = GalaxyBudsModel.identify(modelNumber: text) {
+                deviceInfo.model = detected
+                log(.system, "DIS Model: \(text) -> \(detected.displayName)")
+            } else {
+                log(.system, "DIS Model: \(text)")
+            }
             updated = true
-            log(.system, "DIS Model: \(text)")
         case GalaxyBudsUUIDs.firmwareRevisionCharacteristic:
             deviceInfo.firmwareVersion = text
             updated = true
@@ -782,9 +800,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
                 leftChg: leftChg, rightChg: rightChg, caseChg: caseChg,
                 timestamp: now
             )
-        case let .extendedStatus(rev, leftBat, rightBat, caseBat, leftPlace, rightPlace, _, _, _, _, _, _, _, _, _, leftChg, rightChg, caseChg, colorVariant):
+        case let .extendedStatus(rev, leftBat, rightBat, caseBat, leftPlace, rightPlace, _, _, _, _, _, _, _, _, _, leftChg, rightChg, caseChg, detectedModel, colorName):
             deviceInfo.statusRevision = rev
-            if let colorVariant { deviceInfo.colorVariant = colorVariant }
+            if let detectedModel {
+                deviceInfo.model = detectedModel
+                deviceInfo.modelNumber = detectedModel.modelNumber
+            }
+            if let colorName { deviceInfo.colorName = colorName }
             emit(.deviceInfoUpdated(deviceInfo))
             mergeProtocolBattery(
                 leftBat: leftBat, rightBat: rightBat, caseBat: caseBat,
@@ -892,7 +914,7 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
 
     public nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         MainActor.assumeIsolated {
-            log(.bluetooth, "BLE link established with \(peripheral.name ?? "Galaxy Buds2 Pro")")
+            log(.bluetooth, "BLE link established with \(peripheral.name ?? "Galaxy Buds")")
             peripheral.delegate = self
             currentConnectionState = .discoveringServices
             peripheral.discoverServices(GalaxyBudsUUIDs.discoveryServices)
@@ -932,7 +954,7 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
             if let error {
                 log(.bluetooth, "Disconnected unexpectedly: \(error.localizedDescription)")
             } else {
-                log(.bluetooth, "Disconnected cleanly from \(peripheral.name ?? "Galaxy Buds2 Pro")")
+                log(.bluetooth, "Disconnected cleanly from \(peripheral.name ?? "Galaxy Buds")")
             }
 
             currentConnectionState = .idle

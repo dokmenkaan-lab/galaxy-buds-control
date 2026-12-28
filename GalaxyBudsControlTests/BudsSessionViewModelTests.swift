@@ -3,7 +3,8 @@
 //  GalaxyBudsControlTests
 //
 //  Verifies MVVM session lifecycle, automatic connection sheet presentation,
-//  control dispatch, persistence, and all five local notification events.
+//  multi-model capability dispatch (Buds2 Pro, Buds3 Pro, Buds4 Pro),
+//  persistence, and all five local notification events.
 //
 
 import Foundation
@@ -30,19 +31,23 @@ final class BudsSessionViewModelTests: XCTestCase {
         bluetooth.emit(.discoveredDeviceUpdated(DiscoveredBudsDevice(
             id: deviceID,
             name: "Galaxy Buds2 Pro",
+            model: .buds2Pro,
             rssi: -48,
-            colorVariant: .graphite,
+            colorName: "Graphite",
             isCaseLidOpen: true
         )))
 
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertTrue(vm.isConnectionSheetPresented)
         XCTAssertEqual(vm.activeCandidateDevice?.id, deviceID)
+        XCTAssertEqual(vm.activeModel, .buds2Pro)
 
         bluetooth.emit(.deviceInfoUpdated(BudsDeviceInfo(
             peripheralID: deviceID,
+            model: .buds2Pro,
             name: "Galaxy Buds2 Pro",
             firmwareVersion: "R510XXU0AZD1",
+            colorName: "Graphite",
             hasSamsungControlPipe: true
         )))
         bluetooth.emit(.connectionStateChanged(.connected))
@@ -50,6 +55,7 @@ final class BudsSessionViewModelTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(150))
         XCTAssertTrue(vm.isConnected)
         XCTAssertEqual(store.lastConnectedPeripheralID, deviceID)
+        XCTAssertEqual(store.lastConnectedModel, .buds2Pro)
         XCTAssertTrue(notifications.postedEvents.contains {
             if case .connected = $0 { return true }
             return false
@@ -62,6 +68,70 @@ final class BudsSessionViewModelTests: XCTestCase {
         XCTAssertEqual(vm.controls.equalizerPreset, .trebleBoost)
         XCTAssertEqual(bluetooth.sentFrames.count, 2)
         XCTAssertEqual(store.loadControlState(for: deviceID)?.equalizerPreset, .trebleBoost)
+
+        vm.stop()
+    }
+
+    @MainActor
+    func testBuds3ProAndBuds4ProMultiModelControlsAndClamping() async throws {
+        let bluetooth = FakeBluetoothService()
+        let store = InMemorySettingsStore()
+        let notifications = RecordingNotificationService()
+        let haptics = NoOpHaptics()
+
+        let vm = BudsSessionViewModel(
+            bluetoothService: bluetooth,
+            settingsStore: store,
+            notificationService: notifications,
+            haptics: haptics
+        )
+        vm.start()
+
+        let deviceID = UUID()
+        bluetooth.emit(.deviceInfoUpdated(BudsDeviceInfo(
+            peripheralID: deviceID,
+            model: .buds3Pro,
+            name: "Galaxy Buds3 Pro",
+            firmwareVersion: "R630XXU0AXK1",
+            colorName: "Silver",
+            hasSamsungControlPipe: true
+        )))
+        bluetooth.emit(.connectionStateChanged(.connected))
+
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(vm.activeModel, .buds3Pro)
+        XCTAssertTrue(vm.capabilities.supportsAdaptiveMode)
+        XCTAssertTrue(vm.capabilities.supportsBladeLights)
+        XCTAssertTrue(vm.capabilities.supportsCustomEqualizer)
+
+        // Dispatch Buds3 Pro exclusive controls
+        vm.setListeningMode(.adaptive)
+        vm.setANCStrength(3)
+        vm.setSirenDetect(true)
+        vm.setAdaptiveVolume(true)
+        vm.setBladeLightStyle(.breathing)
+        vm.setCustomEqualizerBand(index: 0, value: 6)
+
+        XCTAssertEqual(vm.controls.listeningMode, .adaptive)
+        XCTAssertEqual(vm.controls.ancStrength, 3)
+        XCTAssertTrue(vm.controls.sirenDetectEnabled)
+        XCTAssertTrue(vm.controls.adaptiveVolumeEnabled)
+        XCTAssertEqual(vm.controls.touchControls.bladeLightStyle, .breathing)
+        XCTAssertEqual(vm.controls.equalizerPreset, .custom)
+        XCTAssertEqual(vm.controls.customEqualizerBands[0], 6)
+
+        // Switching profile to Buds4 Pro preserves Adaptive & Custom EQ, disables Blade Lights
+        vm.selectModelOverride(.buds4Pro)
+        XCTAssertEqual(vm.activeModel, .buds4Pro)
+        XCTAssertTrue(vm.capabilities.supportsAdaptiveMode)
+        XCTAssertFalse(vm.capabilities.supportsBladeLights)
+        XCTAssertEqual(vm.controls.listeningMode, .adaptive)
+        XCTAssertEqual(vm.controls.equalizerPreset, .custom)
+
+        // Switching profile to Buds2 clamps Adaptive -> ANC and Custom EQ -> Normal
+        vm.selectModelOverride(.buds2)
+        XCTAssertEqual(vm.controls.listeningMode, .anc)
+        XCTAssertEqual(vm.controls.equalizerPreset, .normal)
 
         vm.stop()
     }
@@ -166,6 +236,7 @@ private final class InMemorySettingsStore: SettingsStoreProtocol {
     var notificationPreferences: NotificationPreferences = NotificationPreferences()
     var lastConnectedPeripheralID: UUID?
     var lastConnectedDeviceName: String?
+    var lastConnectedModel: GalaxyBudsModel?
     private var controlStates: [UUID: BudsControlState] = [:]
 
     func loadControlState(for peripheralID: UUID) -> BudsControlState? {
@@ -182,6 +253,7 @@ private final class InMemorySettingsStore: SettingsStoreProtocol {
         }
         lastConnectedPeripheralID = nil
         lastConnectedDeviceName = nil
+        lastConnectedModel = nil
     }
 }
 

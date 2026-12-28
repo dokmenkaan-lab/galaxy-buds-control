@@ -3,7 +3,8 @@
 //  GalaxyBudsControlTests
 //
 //  Verifies decoding of Samsung 0x60/0x61 status frames, 0x0075 Easy Setup BLE
-//  advertisements, and Bluetooth BAS v1.1 charging inference.
+//  advertisements across Buds Pro / Buds2 / Buds2 Pro / Buds FE / Buds3 / Buds4,
+//  and Bluetooth BAS v1.1 charging inference.
 //
 
 import Foundation
@@ -22,7 +23,7 @@ final class Buds2ProStatusParserTests: XCTestCase {
         payload[10] = 0x8F        // Unlocked + single/double/triple/hold enabled
         payload[11] = 0x23        // Left: switchNoiseControls (2), Right: volume (3)
         payload[12] = ListeningMode.anc.rawValue
-        payload[14] = 0x46        // Color 326 (0x0146 = Graphite) little-endian
+        payload[14] = 0x46        // Color 326 (0x0146 = Buds2 Pro Graphite) little-endian
         payload[15] = 0x01
         payload[23] = AmbientVolumeLevel.high.rawValue
         payload[26] = 1           // Voice Detect on
@@ -39,7 +40,8 @@ final class Buds2ProStatusParserTests: XCTestCase {
         guard case let .extendedStatus(
             revision, leftBat, rightBat, caseBat, leftPlace, rightPlace,
             mode, eq, ambientVol, extraHigh, ambientCalls, ancOne,
-            voiceDetect, voiceDuration, touch, leftChg, rightChg, caseChg, color
+            voiceDetect, voiceDuration, touch, leftChg, rightChg, caseChg,
+            detectedModel, colorName
         ) = event else {
             return XCTFail("Expected .extendedStatus event")
         }
@@ -65,7 +67,8 @@ final class Buds2ProStatusParserTests: XCTestCase {
         XCTAssertEqual(leftChg, .charging)
         XCTAssertEqual(rightChg, .discharging)
         XCTAssertEqual(caseChg, .charging)
-        XCTAssertEqual(color, .graphite)
+        XCTAssertEqual(detectedModel, .buds2Pro)
+        XCTAssertEqual(colorName, "Graphite")
     }
 
     func testSamsungAdvertisementParserDecodesBuds2ProAndBatteryBlock() {
@@ -85,12 +88,60 @@ final class Buds2ProStatusParserTests: XCTestCase {
 
         let parsed = SamsungAdvertisementParser.parse(manufacturerData: Data(bytes))
         XCTAssertNotNil(parsed)
-        XCTAssertEqual(parsed?.isBuds2Pro, true)
-        XCTAssertEqual(parsed?.colorVariant, .white)
+        XCTAssertEqual(parsed?.isSamsungBuds, true)
+        XCTAssertEqual(parsed?.detectedModel, .buds2Pro)
+        XCTAssertEqual(parsed?.colorName, "White")
         XCTAssertEqual(parsed?.isLidOpenPopupInvited, true)
         XCTAssertEqual(parsed?.caseBattery, 72)
         XCTAssertEqual(parsed?.leftBattery, 95)
         XCTAssertNil(parsed?.rightBattery)
+    }
+
+    func testMultiModelIdentificationAcrossBuds2Buds3Buds4AndPro() {
+        // Buds3 Pro Silver (0x0154 = 340) via A7A473E9 service data
+        let buds3ProAdv = SamsungAdvertisementParser.parse(
+            manufacturerData: nil,
+            serviceData: Data([0x01, 0x54, 0x00]),
+            advertisedName: nil
+        )
+        XCTAssertEqual(buds3ProAdv?.detectedModel, .buds3Pro)
+        XCTAssertEqual(buds3ProAdv?.colorName, "Silver")
+
+        // Buds4 Pro Black (0x0167 = 359) via 0x0075 manufacturer data
+        var buds4ProBytes = [UInt8](repeating: 0, count: 18)
+        buds4ProBytes[0] = 0x75
+        buds4ProBytes[1] = 0x00
+        buds4ProBytes[2] = 0x42
+        buds4ProBytes[3] = 0x09
+        buds4ProBytes[14] = 0x01
+        buds4ProBytes[15] = 0x67
+        buds4ProBytes[17] = 0x3C
+        let buds4ProAdv = SamsungAdvertisementParser.parse(manufacturerData: Data(buds4ProBytes))
+        XCTAssertEqual(buds4ProAdv?.detectedModel, .buds4Pro)
+        XCTAssertEqual(buds4ProAdv?.colorName, "Black")
+        XCTAssertEqual(buds4ProAdv?.isLidOpenPopupInvited, true)
+
+        // Buds2 White (0x0139 = 313)
+        let buds2Match = GalaxyBudsModel.identify(modelColorID: 313)
+        XCTAssertEqual(buds2Match?.model, .buds2)
+        XCTAssertEqual(buds2Match?.colorName, "White")
+
+        // Longest-match Bluetooth name detection
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Kaan's Galaxy Buds4 Pro"), .buds4Pro)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds4 (A1B2)"), .buds4)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds3 Pro"), .buds3Pro)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds3 FE"), .buds3FE)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds3"), .buds3)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds2 Pro"), .buds2Pro)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds2"), .buds2)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds FE"), .budsFE)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds Pro"), .budsPro)
+
+        // DIS model number detection
+        XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R640"), .buds4Pro)
+        XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R540"), .buds4)
+        XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R630"), .buds3Pro)
+        XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R190"), .budsPro)
     }
 
     func testBatteryChargingTrackerDecodesBASStatusAndTrend() {

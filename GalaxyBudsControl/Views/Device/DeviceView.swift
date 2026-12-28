@@ -74,7 +74,39 @@ public struct DeviceView: View {
         VStack(alignment: .leading, spacing: 0) {
             MinimalSectionHeader("Firmware")
 
-            MinimalInfoRow("Model", value: session.deviceInfo.modelNumber, monospacedValue: true)
+            Menu {
+                ForEach(GalaxyBudsModel.allCases) { model in
+                    Button {
+                        session.selectModelOverride(model)
+                    } label: {
+                        if model == session.activeModel {
+                            Label("\(model.displayName) (\(model.modelNumber))", systemImage: "checkmark")
+                        } else {
+                            Text("\(model.displayName) (\(model.modelNumber))")
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Text("Model Profile")
+                        .font(.system(size: 16))
+                        .foregroundStyle(palette.primary)
+                    Spacer()
+                    Text(session.activeModel.displayName)
+                        .font(.system(size: 15))
+                        .foregroundStyle(palette.secondary)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.tertiary)
+                }
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                .padding(.vertical, LayoutMetrics.rowVerticalPadding)
+                .contentShape(Rectangle())
+            }
+
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            MinimalInfoRow("Model Number", value: session.deviceInfo.modelNumber, monospacedValue: true)
             HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
             MinimalInfoRow("Firmware Version", value: session.deviceInfo.formattedFirmware, monospacedValue: true)
@@ -89,9 +121,9 @@ public struct DeviceView: View {
                 MinimalInfoRow("Software Revision", value: software, monospacedValue: true)
             }
 
-            if let color = session.deviceInfo.colorVariant {
+            if let color = session.deviceInfo.colorName {
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
-                MinimalInfoRow("Finish", value: color.displayName)
+                MinimalInfoRow("Finish", value: color)
             }
 
             if let serial = session.deviceInfo.serialNumber {

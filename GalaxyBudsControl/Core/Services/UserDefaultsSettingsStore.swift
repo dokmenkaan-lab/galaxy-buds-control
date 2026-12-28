@@ -17,6 +17,7 @@ public final class UserDefaultsSettingsStore: SettingsStoreProtocol {
         static let notificationPreferences = "gbc.notificationPreferences"
         static let lastPeripheralID = "gbc.lastPeripheralID"
         static let lastDeviceName = "gbc.lastDeviceName"
+        static let lastModel = "gbc.lastModel"
         static let controlStatePrefix = "gbc.controlState."
     }
 
@@ -91,6 +92,20 @@ public final class UserDefaultsSettingsStore: SettingsStoreProtocol {
                 defaults.set(newValue, forKey: Keys.lastDeviceName)
             } else {
                 defaults.removeObject(forKey: Keys.lastDeviceName)
+            }
+        }
+    }
+
+    public var lastConnectedModel: GalaxyBudsModel? {
+        get {
+            guard let raw = defaults.string(forKey: Keys.lastModel) else { return nil }
+            return GalaxyBudsModel(rawValue: raw)
+        }
+        set {
+            if let newValue {
+                defaults.set(newValue.rawValue, forKey: Keys.lastModel)
+            } else {
+                defaults.removeObject(forKey: Keys.lastModel)
             }
         }
     }

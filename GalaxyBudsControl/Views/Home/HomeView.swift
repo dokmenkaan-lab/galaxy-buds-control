@@ -23,11 +23,13 @@ public struct HomeView: View {
                     .padding(.top, 12)
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
 
-                // Hero Galaxy Buds2 Pro Illustration
+                // Hero Galaxy Buds Illustration (Pebble or Blade-Stem)
                 GalaxyBudsIllustrationView(
                     style: .floatingPair(
                         listeningMode: session.controls.listeningMode,
-                        isConnected: session.isConnected
+                        isConnected: session.isConnected,
+                        formFactor: session.activeModel.formFactor,
+                        hasBladeLight: session.capabilities.supportsBladeLights
                     )
                 )
                 .padding(.top, 26)
@@ -87,9 +89,12 @@ public struct HomeView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
-                Text(session.deviceInfo.colorVariant.map { "SM-R510 · \($0.displayName)" } ?? "SM-R510")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(palette.secondary)
+                Text(
+                    session.deviceInfo.colorName.map { "\(session.activeModel.modelNumber) · \($0)" }
+                        ?? session.activeModel.modelNumber
+                )
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.secondary)
             }
 
             Spacer(minLength: 8)
@@ -190,7 +195,6 @@ public struct HomeView: View {
                     .contentTransition(.numericText())
             }
 
-            // Minimal 2pt hairline charge gauge
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
@@ -232,7 +236,7 @@ public struct HomeView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 MonochromeSegmentedControl(
-                    options: ListeningMode.allCases,
+                    options: session.capabilities.supportedListeningModes,
                     selection: session.controls.listeningMode,
                     title: { $0.shortTitle },
                     symbol: { $0.symbolName },

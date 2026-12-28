@@ -84,12 +84,14 @@ public enum Buds2ProStatusParser {
         let eq = EqualizerPreset(rawValue: bytes[9])
         let mode = ListeningMode(rawValue: bytes[12])
 
-        let colorVariant: Buds2ProColorVariant?
+        var detectedModel: GalaxyBudsModel?
+        var colorName: String?
         if bytes.count >= 16 {
             let colorCode = UInt16(bytes[14]) | (UInt16(bytes[15]) << 8)
-            colorVariant = Buds2ProColorVariant(rawValue: colorCode)
-        } else {
-            colorVariant = nil
+            if let match = GalaxyBudsModel.identify(modelColorID: colorCode) {
+                detectedModel = match.model
+                colorName = match.colorName
+            }
         }
 
         let ambientVolume: AmbientVolumeLevel? = bytes.count > 23 ? AmbientVolumeLevel(rawValue: bytes[23]) : nil
@@ -112,11 +114,13 @@ public enum Buds2ProStatusParser {
             leftCycle = TouchHoldNoiseCycle(
                 anc: (cycleByte & 0x01) != 0,
                 ambient: (cycleByte & 0x02) != 0,
+                adaptive: false,
                 off: (cycleByte & 0x04) != 0
             )
             rightCycle = TouchHoldNoiseCycle(
                 anc: (cycleByte & 0x10) != 0,
                 ambient: (cycleByte & 0x20) != 0,
+                adaptive: false,
                 off: (cycleByte & 0x40) != 0
             )
         }
@@ -162,20 +166,19 @@ public enum Buds2ProStatusParser {
             leftCharging: charging.0,
             rightCharging: charging.1,
             caseCharging: charging.2,
-            colorVariant: colorVariant
+            detectedModel: detectedModel,
+            colorName: colorName
         )
     }
 
     // MARK: - Message 0x63 (Version Info)
 
     private static func parseVersionInfo(_ bytes: [UInt8]) -> InboundBudsEvent? {
-        // Samsung 0x63 software version format (10 bytes):
-        // [0] leftHW, [1] rightHW, [2..4] leftSW(ver/year/month/rev), [5..7] rightSW...
-        // Also supports ASCII strings when firmware emits textual revision bytes.
         if bytes.count >= 8 {
             let asciiCandidate = String(bytes: bytes, encoding: .utf8)?
                 .trimmingCharacters(in: .controlCharacters.union(.whitespacesAndNewlines))
-            if let asciiCandidate, asciiCandidate.contains("R510") {
+            let knownPrefixes = ["R190", "R177", "R510", "R400", "R530", "R630", "R420", "R540", "R640"]
+            if let asciiCandidate, knownPrefixes.contains(where: { asciiCandidate.contains($0) }) {
                 return .versionInfo(leftFirmware: asciiCandidate, rightFirmware: asciiCandidate)
             }
         }

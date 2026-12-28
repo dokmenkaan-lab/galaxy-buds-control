@@ -2,36 +2,18 @@
 //  BudsDeviceInfo.swift
 //  GalaxyBudsControl
 //
-//  Hardware, firmware, color finish, and GATT transport metadata for Galaxy Buds2 Pro.
+//  Hardware, firmware, model identification, color finish, and GATT transport metadata
+//  for Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro, Buds3 FE,
+//  Buds4, and Buds4 Pro.
 //
 
 import Foundation
 
-/// Color finish variants broadcast in Samsung's Easy Setup BLE advertisement (model IDs 325...328).
-public enum Buds2ProColorVariant: UInt16, Codable, Sendable, Equatable {
-    case unknown = 325   // 0x0145
-    case graphite = 326  // 0x0146
-    case white = 327     // 0x0147
-    case boraPurple = 328 // 0x0148
-
-    public var displayName: String {
-        switch self {
-        case .unknown:
-            return "Standard"
-        case .graphite:
-            return "Graphite"
-        case .white:
-            return "White"
-        case .boraPurple:
-            return "Bora Purple"
-        }
-    }
-}
-
-/// Metadata collected from BLE Device Information Service (`0x180A`),
-/// Samsung protocol responses (`0x63`), and GATT service discovery.
+/// Metadata collected from BLE Device Information Service (`0x180A`), Samsung advertisements,
+/// protocol responses (`0x63`), and GATT service discovery.
 public struct BudsDeviceInfo: Codable, Sendable, Equatable {
     public var peripheralID: UUID?
+    public var model: GalaxyBudsModel
     public var name: String
     public var modelNumber: String
     public var firmwareVersion: String?
@@ -39,7 +21,7 @@ public struct BudsDeviceInfo: Codable, Sendable, Equatable {
     public var softwareRevision: String?
     public var serialNumber: String?
     public var manufacturerName: String
-    public var colorVariant: Buds2ProColorVariant?
+    public var colorName: String?
     public var statusRevision: Int?
     public var hasSamsungControlPipe: Bool
     public var hasBatteryService: Bool
@@ -51,14 +33,15 @@ public struct BudsDeviceInfo: Codable, Sendable, Equatable {
 
     public init(
         peripheralID: UUID? = nil,
-        name: String = "Galaxy Buds2 Pro",
-        modelNumber: String = "SM-R510",
+        model: GalaxyBudsModel = .buds2Pro,
+        name: String = "Galaxy Buds",
+        modelNumber: String? = nil,
         firmwareVersion: String? = nil,
         hardwareRevision: String? = nil,
         softwareRevision: String? = nil,
         serialNumber: String? = nil,
         manufacturerName: String = "Samsung Electronics",
-        colorVariant: Buds2ProColorVariant? = nil,
+        colorName: String? = nil,
         statusRevision: Int? = nil,
         hasSamsungControlPipe: Bool = false,
         hasBatteryService: Bool = false,
@@ -69,14 +52,15 @@ public struct BudsDeviceInfo: Codable, Sendable, Equatable {
         discoveredServiceUUIDs: [String] = []
     ) {
         self.peripheralID = peripheralID
+        self.model = model
         self.name = name
-        self.modelNumber = modelNumber
+        self.modelNumber = modelNumber ?? model.modelNumber
         self.firmwareVersion = firmwareVersion
         self.hardwareRevision = hardwareRevision
         self.softwareRevision = softwareRevision
         self.serialNumber = serialNumber
         self.manufacturerName = manufacturerName
-        self.colorVariant = colorVariant
+        self.colorName = colorName
         self.statusRevision = statusRevision
         self.hasSamsungControlPipe = hasSamsungControlPipe
         self.hasBatteryService = hasBatteryService

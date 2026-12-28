@@ -1,0 +1,967 @@
+/* ==========================================================================
+   Galaxy Buds Control — Strict Pure White (#FFFFFF) & Pure Black (#000000)
+   Zero boxes, zero cards, zero chromatic hues. Pure hairlines & typography.
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#ffffff, #000000);
+  --fg: light-dark(#000000, #ffffff);
+  --fg-muted: light-dark(rgba(0, 0, 0, 0.56), rgba(255, 255, 255, 0.6));
+  --fg-subtle: light-dark(rgba(0, 0, 0, 0.38), rgba(255, 255, 255, 0.4));
+  --hairline: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.16));
+  --hairline-strong: light-dark(rgba(0, 0, 0, 0.36), rgba(255, 255, 255, 0.42));
+  --hover-tint: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.08));
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+}
+
+/* Fallback for older browsers without light-dark() */
+@supports not (color: light-dark(#fff, #000)) {
+  :root {
+    --bg: #ffffff;
+    --fg: #000000;
+    --fg-muted: rgba(0, 0, 0, 0.56);
+    --fg-subtle: rgba(0, 0, 0, 0.38);
+    --hairline: rgba(0, 0, 0, 0.14);
+    --hairline-strong: rgba(0, 0, 0, 0.36);
+    --hover-tint: rgba(0, 0, 0, 0.045);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+      --bg: #000000;
+      --fg: #ffffff;
+      --fg-muted: rgba(255, 255, 255, 0.6);
+      --fg-subtle: rgba(255, 255, 255, 0.4);
+      --hairline: rgba(255, 255, 255, 0.16);
+      --hairline-strong: rgba(255, 255, 255, 0.42);
+      --hover-tint: rgba(255, 255, 255, 0.08);
+    }
+  }
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    --bg: #000000;
+    --fg: #ffffff;
+    --fg-muted: rgba(255, 255, 255, 0.6);
+    --fg-subtle: rgba(255, 255, 255, 0.4);
+    --hairline: rgba(255, 255, 255, 0.16);
+    --hairline-strong: rgba(255, 255, 255, 0.42);
+    --hover-tint: rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* Non-color branching (icons & toggle label) — works without JS too */
+.icon-for-dark,
+.theme-toggle .when-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .icon-for-light,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .when-light {
+    display: none;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .icon-for-dark,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .when-dark {
+    display: inline-flex;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .icon-for-light,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .when-light {
+  display: none;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .icon-for-dark,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .when-dark {
+  display: inline-flex;
+}
+
+/* Language branching for toggle label */
+html[lang="tr"] .lang-en,
+html[lang="en"] .lang-tr {
+  display: none;
+}
+
+/* Reset & Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a:focus-visible,
+button:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  inset-block-start: -100px;
+  inset-inline-start: 16px;
+  padding: 10px 16px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 600;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  inset-block-start: 12px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.container {
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 5vw, 40px);
+}
+
+/* ==========================================================================
+   Header — Open sticky bar with single bottom hairline
+   ========================================================================== */
+.site-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-block-size: 62px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.brand-icon {
+  display: block;
+  border-radius: 7px;
+  border: 1px solid var(--hairline);
+}
+
+.brand-ver {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+
+.site-nav a {
+  padding-block: 6px;
+  transition: color 0.16s ease;
+}
+
+.site-nav a:hover {
+  color: var(--fg);
+}
+
+.header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ctrl-sep {
+  color: var(--fg-subtle);
+  font-size: 13px;
+}
+
+.text-toggle {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 6px 4px;
+  min-inline-size: 28px;
+  min-block-size: 32px;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.text-toggle:hover {
+  opacity: 0.65;
+}
+
+.theme-toggle .when-light,
+.theme-toggle .when-dark {
+  align-items: center;
+  gap: 7px;
+}
+
+.dot {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-solid {
+  background: var(--fg);
+}
+
+.dot-ring {
+  border: 1.5px solid var(--fg);
+  background: transparent;
+}
+
+/* ==========================================================================
+   Hero — Wide open whitespace, bold Apple typography, open artwork stage
+   ========================================================================== */
+.hero {
+  padding-block: clamp(56px, 9vw, 112px) clamp(48px, 7vw, 88px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 72px);
+}
+
+.eyebrow {
+  margin: 0 0 18px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.hero h1 {
+  margin: 0 0 22px;
+  font-size: clamp(2.65rem, 6.2vw, 4.4rem);
+  font-weight: 700;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+}
+
+.lead {
+  margin: 0 0 34px;
+  max-width: 48ch;
+  font-size: clamp(1.05rem, 1.8vw, 1.2rem);
+  line-height: 1.55;
+  color: var(--fg-muted);
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+/* Monochrome Pill Actions — the only solid/hairline pills, matching the iOS app */
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding: 0 26px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: opacity 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+
+.btn-primary {
+  background-color: var(--fg);
+  color: var(--bg);
+}
+
+.btn-primary:hover {
+  opacity: 0.84;
+}
+
+.btn-secondary {
+  background-color: transparent;
+  color: var(--fg);
+  border: 1px solid var(--hairline-strong);
+}
+
+.btn-secondary:hover {
+  background-color: var(--hover-tint);
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+  transform: scale(0.985);
+}
+
+.inline-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+
+.inline-links a {
+  border-bottom: 1px solid transparent;
+  padding-bottom: 1px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.inline-links a:hover {
+  color: var(--fg);
+  border-bottom-color: var(--fg);
+}
+
+.inline-links .sep {
+  color: var(--fg-subtle);
+}
+
+/* Open Artwork Stage (ZERO background fill, ZERO border box) */
+.hero-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.stage-visual {
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 360 / 280;
+  position: relative;
+  color: var(--fg);
+}
+
+.art {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stage-visual[data-form="pebble"] .art-blade,
+.stage-visual[data-form="bladeStem"] .art-pebble {
+  display: none;
+}
+
+.blade-strip {
+  opacity: 0.2;
+  transition: opacity 0.25s ease;
+}
+
+.stage-visual[data-blade="true"] .blade-strip {
+  opacity: 1;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+
+.bud-left,
+.bud-right {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-visual:hover .bud-left {
+  transform: translateY(-6px);
+}
+
+.stage-visual:hover .bud-right {
+  transform: translateY(-6px);
+}
+
+.stage-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.stage-model-name {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.stage-model-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.stage-caption {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--fg-muted);
+  max-width: 34ch;
+}
+
+/* ==========================================================================
+   Generic Sections — Hairline Separated, Generous Whitespace
+   ========================================================================== */
+.section {
+  padding-block: clamp(56px, 8vw, 96px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.section-head {
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+
+.section-label {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.section h2 {
+  margin: 0;
+  font-size: clamp(1.85rem, 3.8vw, 2.7rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+/* ==========================================================================
+   Model Tabs — Flat Underline Strip (Zero Box)
+   ========================================================================== */
+.model-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 24px;
+  scrollbar-width: none;
+}
+
+.model-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.model-tab {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 12px 14px;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.model-tab:hover {
+  color: var(--fg);
+}
+
+.model-tab[aria-selected="true"] {
+  color: var(--fg);
+  font-weight: 600;
+  border-bottom-color: var(--fg);
+}
+
+/* Key-Value Hairline Spec List */
+.spec-list {
+  margin: 0;
+}
+
+.spec-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) minmax(0, 1fr);
+  gap: 12px 32px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--hairline);
+  align-items: baseline;
+}
+
+.spec-row:last-child {
+  border-bottom: 0;
+}
+
+.spec-row dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.spec-row dd {
+  margin: 0;
+  font-size: 15px;
+  color: var(--fg-muted);
+}
+
+/* ==========================================================================
+   Design Principles — Open Editorial Rows
+   ========================================================================== */
+.principle-list {
+  border-top: 1px solid var(--hairline);
+}
+
+.principle-row {
+  display: grid;
+  grid-template-columns: 56px minmax(180px, 260px) minmax(0, 1fr);
+  gap: 12px 28px;
+  padding-block: 26px;
+  border-bottom: 1px solid var(--hairline);
+  align-items: baseline;
+}
+
+.principle-row:last-child {
+  border-bottom: 0;
+}
+
+.principle-index {
+  font-size: 13px;
+  color: var(--fg-subtle);
+}
+
+.principle-row h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.principle-row p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--fg-muted);
+}
+
+/* ==========================================================================
+   Install & Copyable AltStore URL (Modern Web Guidance copy-button)
+   ========================================================================== */
+.source-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-block: 22px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 28px;
+}
+
+.source-meta {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.source-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+}
+
+.source-url {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.copy-button {
+  appearance: none;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  min-inline-size: 44px;
+  min-block-size: 40px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.copy-button:hover {
+  background: var(--hover-tint);
+}
+
+.copy-button .icon-check {
+  display: none;
+}
+
+.copy-button[data-copied] {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+
+.copy-button[data-copied] .icon-copy {
+  display: none;
+}
+
+.copy-button[data-copied] .icon-check {
+  display: inline-block;
+}
+
+/* Live region stays in accessibility tree; toggled with opacity only */
+.tip {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  white-space: nowrap;
+}
+
+.copy-button[data-copied] + .tip,
+.copy-button[data-failed] + .tip {
+  opacity: 1;
+}
+
+.step-list {
+  list-style: none;
+  margin: 0 0 32px;
+  padding: 0;
+}
+
+.step-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 16px;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--hairline);
+  align-items: baseline;
+}
+
+.step-num {
+  font-size: 13px;
+  color: var(--fg-subtle);
+}
+
+.step-row h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.step-row p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--fg-muted);
+}
+
+.install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   Responsive Compatibility Table (Modern Web Guidance responsive-table,
+   strictly hairline-separated — ZERO boxes/cards on mobile)
+   ========================================================================== */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.compat-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  text-align: left;
+  --label-2: "Kod";
+  --label-3: "Form";
+  --label-4: "Gürültü Kontrolü";
+  --label-5: "Ekolayzer";
+  --label-6: "Özel Özellikler";
+}
+
+html[lang="en"] .compat-table {
+  --label-2: "Code";
+  --label-3: "Form";
+  --label-4: "Noise Control";
+  --label-5: "Equalizer";
+  --label-6: "Highlights";
+}
+
+.compat-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--bg);
+}
+
+.compat-table thead th {
+  padding: 12px 14px 12px 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--fg);
+  white-space: nowrap;
+}
+
+.compat-table tbody th,
+.compat-table tbody td {
+  padding: 15px 14px 15px 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.compat-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--bg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.compat-table tbody td {
+  color: var(--fg-muted);
+}
+
+.compat-table tbody tr:last-child th,
+.compat-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.compat-table tbody td:nth-child(2) {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+@container (width < 680px) {
+  .compat-table,
+  .compat-table thead,
+  .compat-table tbody,
+  .compat-table tr,
+  .compat-table th,
+  .compat-table td {
+    display: block;
+  }
+
+  .compat-table thead {
+    display: none;
+  }
+
+  .compat-table tbody tr {
+    padding-block: 18px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .compat-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .compat-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    padding: 0 0 8px;
+    border-bottom: 0;
+    font-size: 16px;
+  }
+
+  .compat-table tbody td {
+    padding: 4px 0;
+    border-bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    text-align: right;
+  }
+
+  .compat-table tbody td::before {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .compat-table tbody td:nth-child(2)::before { content: var(--label-2); }
+  .compat-table tbody td:nth-child(3)::before { content: var(--label-3); }
+  .compat-table tbody td:nth-child(4)::before { content: var(--label-4); }
+  .compat-table tbody td:nth-child(5)::before { content: var(--label-5); }
+  .compat-table tbody td:nth-child(6)::before { content: var(--label-6); }
+}
+
+/* ==========================================================================
+   Footer — Open Hairline Close
+   ========================================================================== */
+.site-footer {
+  padding-block: 44px 56px;
+}
+
+.footer-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.footer-brand {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+
+.footer-links a:hover {
+  color: var(--fg);
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--fg-subtle);
+  max-width: 68ch;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints & Reduced Motion
+   ========================================================================== */
+@media (max-width: 820px) {
+  .site-nav {
+    display: none;
+  }
+
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-stage {
+    order: -1;
+    margin-bottom: 8px;
+  }
+
+  .spec-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .principle-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 6px 14px;
+  }
+
+  .principle-row p {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

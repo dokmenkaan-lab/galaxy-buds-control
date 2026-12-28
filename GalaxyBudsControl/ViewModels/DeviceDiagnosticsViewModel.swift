@@ -50,7 +50,7 @@ public final class DeviceDiagnosticsViewModel {
         lines.append("Generated: \(Date().ISO8601Format())")
         lines.append("Connection State: \(session.connectionState.statusTitle)")
         lines.append("Device Name: \(session.deviceInfo.name)")
-        lines.append("Model Number: \(session.deviceInfo.modelNumber)")
+        lines.append("Detected Model: \(session.activeModel.displayName) (\(session.deviceInfo.modelNumber))")
         lines.append("Firmware Version: \(session.deviceInfo.formattedFirmware)")
         if let hw = session.deviceInfo.hardwareRevision {
             lines.append("Hardware Revision: \(hw)")
@@ -58,8 +58,8 @@ public final class DeviceDiagnosticsViewModel {
         if let sw = session.deviceInfo.softwareRevision {
             lines.append("Software Revision: \(sw)")
         }
-        if let color = session.deviceInfo.colorVariant {
-            lines.append("Color Variant: \(color.displayName)")
+        if let color = session.deviceInfo.colorName {
+            lines.append("Color Finish: \(color)")
         }
         lines.append("Peripheral UUID: \(session.deviceInfo.formattedPeripheralID)")
         lines.append("Samsung Control Pipe (A7A473E9): \(session.deviceInfo.hasSamsungControlPipe ? "Available" : "Unavailable")")
