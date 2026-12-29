@@ -149,11 +149,11 @@ final class Buds2ProStatusParserTests: XCTestCase {
         XCTAssertEqual(unknownColorServiceAdv?.isSamsungBuds, true)
         XCTAssertEqual(unknownColorServiceAdv?.modelColorID, 0x0199)
 
-        // Microsoft Swift Pair beacon hint for renamed buds in pairing mode
+        // Microsoft Swift Pair beacon hint for renamed buds in pairing mode (name doesn't contain "buds")
         let swiftPairAdv = SamsungAdvertisementParser.parse(
             manufacturerData: Data([0x06, 0x00, 0x03, 0x00, 0x80]),
             serviceData: nil,
-            advertisedName: "Renamed Earbuds"
+            advertisedName: "Kaan's Audio"
         )
         XCTAssertEqual(swiftPairAdv?.hasSwiftPairHint, true)
         XCTAssertEqual(swiftPairAdv?.isSamsungBuds, false)
