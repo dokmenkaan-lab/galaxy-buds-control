@@ -299,7 +299,6 @@ public final class BudsSessionViewModel {
 
     public func setListeningMode(_ mode: ListeningMode) {
         guard capabilities.supportedListeningModes.contains(mode) else { return }
-        guard controls.listeningMode != mode || !controls.isSyncedFromHardware else { return }
         haptics.trigger(.selection)
         let frame = Buds2ProCommandBuilder.setListeningMode(mode)
         dispatchControlCommand(frame, description: "Set Listening Mode -> \(mode.title)") {

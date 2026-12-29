@@ -93,6 +93,7 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     private var hasCompletedInitialDiscovery = false
     private var didFallbackDiscoverAllServices = false
     private var pickerLoggedIDs: Set<UUID> = []
+    private var nonControlPipeIDs: Set<UUID> = []
     private var lastNearbyEmitByID: [UUID: Date] = [:]
 
     // Background Tasks
@@ -303,10 +304,11 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
 
         // Verified on real Buds2 Pro, Buds3 Pro, Buds4 Pro & Buds Core hardware:
-        // prefer `.withResponse` when supported by `A7A48311` for reliable delivery confirmation.
-        let writeType: CBCharacteristicWriteType = writeChar.properties.contains(.write)
-            ? .withResponse
-            : .withoutResponse
+        // Samsung's BES datapath (`A7A48311`) expects `.withoutResponse` for settings frames
+        // (avoids ATT write-response rejections and link drops); fall back to `.withResponse` only if required.
+        let writeType: CBCharacteristicWriteType = writeChar.properties.contains(.writeWithoutResponse)
+            ? .withoutResponse
+            : .withResponse
 
         let maxChunkSize = max(peripheral.maximumWriteValueLength(for: writeType), 20)
         var offset = 0
@@ -317,7 +319,7 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             offset = end
         }
 
-        log(.tx, description, hex: frame.hexDescription)
+        log(.tx, "\(description) (\(writeType == .withoutResponse ? "noRsp" : "withRsp"))", hex: frame.hexDescription)
     }
 
     // MARK: - Core Connection State Machine
@@ -525,10 +527,15 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
     }
 
-    private func bestConnectableSamsungDevice() -> DiscoveredBudsDevice? {
+    private func bestConnectableSamsungDevice(excluding excludedID: UUID? = nil) -> DiscoveredBudsDevice? {
         discoveredDevices.values
-            .filter { $0.isConnectable && $0.isConfirmedSamsung }
+            .filter { $0.isConnectable && $0.isConfirmedSamsung && $0.id != excludedID }
             .sorted { lhs, rhs in
+                let lhsHasPipe = !nonControlPipeIDs.contains(lhs.id)
+                let rhsHasPipe = !nonControlPipeIDs.contains(rhs.id)
+                if lhsHasPipe != rhsHasPipe {
+                    return lhsHasPipe
+                }
                 if lhs.isSystemConnected != rhs.isSystemConnected {
                     return lhs.isSystemConnected
                 }
@@ -1094,6 +1101,17 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
 
         if !hasSamsungPipe {
+            nonControlPipeIDs.insert(peripheral.identifier)
+            // Check if another system-connected peripheral (e.g. Right vs Left bud) exposes A7A473E9!
+            let samsungSiblings = centralManager.retrieveConnectedPeripherals(
+                withServices: GalaxyBudsUUIDs.samsungPrimaryRetrievalServices
+            )
+            if let controlSibling = samsungSiblings.first(where: { $0.identifier != peripheral.identifier }) {
+                log(.bluetooth, "Current peripheral lacks A7A473E9; switching to paired control bud \(peripheralTag(controlSibling))")
+                nonControlPipeIDs.remove(controlSibling.identifier)
+                initiateConnect(to: controlSibling, isAutoReconnect: false)
+                return
+            }
             finalizeConnectionIfReady()
         }
     }
@@ -1112,20 +1130,28 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         let characteristics = service.characteristics ?? []
 
         if service.uuid == GalaxyBudsUUIDs.samsungControlService {
-            let uuidList = characteristics.map { $0.uuid.uuidString }.joined(separator: ", ")
+            let uuidList = characteristics.map {
+                "\($0.uuid.uuidString)[props=0x\(String(format: "%02X", $0.properties.rawValue))]"
+            }.joined(separator: ", ")
             log(.bluetooth, "A7A473E9 characteristics: \(uuidList)")
 
             writeCharacteristic = characteristics.first { $0.uuid == GalaxyBudsUUIDs.samsungWriteCharacteristic }
-                ?? characteristics.first { $0.properties.contains(.write) || $0.properties.contains(.writeWithoutResponse) }
+                ?? characteristics.first { $0.properties.contains(.writeWithoutResponse) || $0.properties.contains(.write) }
 
             if let writeChar = writeCharacteristic {
+                nonControlPipeIDs.remove(peripheral.identifier)
                 deviceInfo.hasSamsungControlPipe = true
-                let writeType: CBCharacteristicWriteType = writeChar.properties.contains(.write)
-                    ? .withResponse
-                    : .withoutResponse
+                let writeType: CBCharacteristicWriteType = writeChar.properties.contains(.writeWithoutResponse)
+                    ? .withoutResponse
+                    : .withResponse
                 deviceInfo.maxWriteLength = peripheral.maximumWriteValueLength(for: writeType)
                 emit(.deviceInfoUpdated(deviceInfo))
-                log(.bluetooth, "Samsung BLE write pipe ready (\(writeChar.uuid.uuidString), MTU \(deviceInfo.maxWriteLength) B)")
+                log(.bluetooth, "Samsung BLE write pipe ready (\(writeChar.uuid.uuidString), \(writeType == .withoutResponse ? "noRsp" : "withRsp"), MTU \(deviceInfo.maxWriteLength) B)")
+
+                // Send Samsung MANAGER_INFO (0x88) handshake over withoutResponse so firmware accepts ANC & EQ writes.
+                let handshake = Buds2ProCommandBuilder.managerInfo()
+                peripheral.writeValue(handshake, for: writeChar, type: writeType)
+                log(.tx, "Manager Info Handshake (0x88)", hex: handshake.hexDescription)
             }
 
             finalizeConnectionIfReady()

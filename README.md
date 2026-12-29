@@ -3,9 +3,9 @@
 **Native iOS, macOS & Windows Controller for Samsung Galaxy Buds 2, 3, 4, FE, Core & Pro Series**
 
 - **Website:** [dokmenkaan-lab.github.io/galaxy-buds-control](https://dokmenkaan-lab.github.io/galaxy-buds-control/)
-- **iOS IPA (`v2.2`):** [Download `GalaxyBudsControl.ipa`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl.ipa)
-- **macOS Universal DMG (Apple Silicon & Intel):** [Download `GalaxyBudsControl-macOS.dmg`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl-macOS.dmg)
-- **Windows 10/11 Portable EXE (x64):** [Download `GalaxyBudsControl-Windows-x64.exe`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl-Windows-x64.exe)
+- **iOS IPA (`v2.3`):** [Download `GalaxyBudsControl.ipa`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.3/GalaxyBudsControl.ipa)
+- **macOS Universal DMG (Apple Silicon & Intel):** [Download `GalaxyBudsControl-macOS.dmg`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.3/GalaxyBudsControl-macOS.dmg)
+- **Windows 10/11 Portable EXE (x64):** [Download `GalaxyBudsControl-Windows-x64.exe`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.3/GalaxyBudsControl-Windows-x64.exe)
 - **AltStore / SideStore / Feather Source:** `https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json`
 
 ---
@@ -46,12 +46,12 @@
 2. Pair your earbuds in **iOS Settings → Bluetooth**, open the case, and launch **Galaxy Buds Control**.
 
 ### macOS (Apple Silicon & Intel, macOS 14+)
-1. Download [`GalaxyBudsControl-macOS.dmg`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl-macOS.dmg) and drag **Galaxy Buds Control** into **Applications**.
+1. Download [`GalaxyBudsControl-macOS.dmg`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.3/GalaxyBudsControl-macOS.dmg) and drag **Galaxy Buds Control** into **Applications**.
 2. On first launch of an ad-hoc signed open-source app, right-click → **Open** (or allow in System Settings → Privacy & Security).
 3. Pair your earbuds in **macOS System Settings → Bluetooth** for full bidirectional RFCOMM/SPP + BLE control and Menu Bar access.
 
 ### Windows 10 / 11 (x64)
-1. Download [`GalaxyBudsControl-Windows-x64.exe`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl-Windows-x64.exe) and double-click to run (self-contained single-file executable, no runtime install required).
+1. Download [`GalaxyBudsControl-Windows-x64.exe`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.3/GalaxyBudsControl-Windows-x64.exe) and double-click to run (self-contained single-file executable, no runtime install required).
 2. Pair your earbuds in **Windows Settings → Bluetooth & devices** for full bidirectional RFCOMM/SPP + BLE control and System Tray quick switching.
 
 ---

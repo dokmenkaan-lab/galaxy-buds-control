@@ -144,7 +144,6 @@ public struct MonochromeSegmentedControl<Option: Identifiable & Hashable>: View 
             ForEach(options) { option in
                 let isSelected = option == selection
                 Button {
-                    guard option != selection else { return }
                     withAnimation(Motion.controlSpring) {
                         onSelect(option)
                     }

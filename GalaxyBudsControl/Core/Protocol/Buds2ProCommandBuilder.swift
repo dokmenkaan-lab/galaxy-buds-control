@@ -11,9 +11,9 @@ import Foundation
 /// Encodes every supported Galaxy Buds control command into a CRC-16/XMODEM framed BLE packet,
 /// adapting payload layouts per hardware generation (`BudsPro` through `Buds4Pro`).
 public enum Buds2ProCommandBuilder {
-    /// Identifies this client session on connection (`0x88`: type=1, non-Samsung host=2, API level=34).
+    /// Identifies this client session on connection (`0x88`: type=1, Samsung host=1, API level=34).
     public static func managerInfo() -> Data {
-        SamsungPacketCodec.encode(messageID: .managerInfo, payload: [0x01, 0x02, 0x22])
+        SamsungPacketCodec.encode(messageID: .managerInfo, payload: [0x01, 0x01, 0x22])
     }
 
     /// Requests hardware and software version strings (`0x63`).

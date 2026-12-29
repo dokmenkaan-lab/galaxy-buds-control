@@ -43,12 +43,23 @@ public struct HomeView: View {
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
                     .padding(.bottom, 28)
 
-                // Optional Transient Notice Banner
+                // Optional Transient Notice Banner or Missing Control Pipe Notice
                 if let notice = session.lastErrorMessage ?? session.lastStatusBanner {
                     noticeStrip(notice)
                         .padding(.horizontal, LayoutMetrics.horizontalPadding)
                         .padding(.bottom, 20)
                         .transition(.opacity.combined(with: .move(edge: .top)))
+                } else if session.isConnected && !session.deviceInfo.hasSamsungControlPipe {
+                    VStack(spacing: 10) {
+                        noticeStrip("Connected for Battery only — Samsung BLE control pipe (A7A473E9) was not exposed by this Bluetooth handle. Switch to the other earbud or use the macOS / Windows app for Classic RFCOMM models (Buds2, Buds FE, Buds3 FE).")
+                        Button("Switch Device / Retry Control Pipe") {
+                            session.presentConnectionSheet()
+                        }
+                        .buttonStyle(MonochromeSecondaryButtonStyle())
+                    }
+                    .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                    .padding(.bottom, 20)
+                    .transition(.opacity)
                 }
 
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)

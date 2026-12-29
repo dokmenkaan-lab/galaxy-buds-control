@@ -32,7 +32,7 @@ final class MacProtocolAndRFCOMMTests: XCTestCase {
     func testRFCOMMManagerInfoAndVersionHandshakeEncodeCorrectly() {
         let mgr = SamsungPacketCodec.decodeSingleFrame(Buds2ProCommandBuilder.managerInfo())
         XCTAssertEqual(mgr?.knownMessageID, .managerInfo)
-        XCTAssertEqual(mgr?.payload, Data([0x01, 0x02, 0x22]))
+        XCTAssertEqual(mgr?.payload, Data([0x01, 0x01, 0x22]))
 
         let ver = SamsungPacketCodec.decodeSingleFrame(Buds2ProCommandBuilder.requestVersionInfo())
         XCTAssertEqual(ver?.knownMessageID, .versionInfo)

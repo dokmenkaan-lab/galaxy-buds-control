@@ -497,7 +497,7 @@
 
                         <!-- 4. About -->
                         <TextBlock Text="ABOUT" Style="{StaticResource SectionEyebrow}" />
-                        <TextBlock Text="Galaxy Buds Control 2.2 (Windows)" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" />
+                        <TextBlock Text="Galaxy Buds Control 2.3 (Windows)" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" />
                         <TextBlock Text="Native WinRT Bluetooth Classic RFCOMM/SPP &amp; BLE controller supporting Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds Core, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro. Strictly pure White and Black monochrome. MIT Open Source."
                                    FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryBrush}" Margin="0,6,0,0" />
                     </StackPanel>

@@ -61,13 +61,13 @@ jobs:
             build/windows/release/GalaxyBudsControl-Windows-x64.zip
           retention-days: 30
 
-      - name: Attach Windows EXE & ZIP to GitHub Release v2.2
+      - name: Attach Windows EXE & ZIP to GitHub Release v2.3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v2.2"
+          $tag = "v2.3"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag `
@@ -78,6 +78,6 @@ jobs:
             gh release create $tag `
               build/windows/release/GalaxyBudsControl-Windows-x64.exe `
               build/windows/release/GalaxyBudsControl-Windows-x64.zip `
-              --title "Galaxy Buds Control 2.2 (iOS, macOS & Windows)" `
-              --notes "Native iOS IPA, Universal macOS DMG (Apple Silicon + Intel, IOBluetooth RFCOMM + CoreBluetooth BLE), and Windows x64 portable EXE (WinRT RFCOMM + BLE)."
+              --title "Galaxy Buds Control 2.3 (iOS, macOS & Windows)" `
+              --notes "Native iOS IPA (ANC/EQ BLE fix), Universal macOS DMG (Apple Silicon + Intel, IOBluetooth RFCOMM + CoreBluetooth BLE), and Windows x64 portable EXE (WinRT RFCOMM + BLE)."
           }

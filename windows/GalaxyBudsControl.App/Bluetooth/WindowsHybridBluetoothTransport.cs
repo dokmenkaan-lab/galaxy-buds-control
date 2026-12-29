@@ -211,9 +211,9 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
 
             if (_bleWriteChar is not null)
             {
-                var option = _bleWriteChar.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Write)
-                    ? GattWriteOption.WriteWithResponse
-                    : GattWriteOption.WriteWithoutResponse;
+                var option = _bleWriteChar.CharacteristicProperties.HasFlag(GattCharacteristicProperties.WriteWithoutResponse)
+                    ? GattWriteOption.WriteWithoutResponse
+                    : GattWriteOption.WriteWithResponse;
                 var result = await _bleWriteChar.WriteValueAsync(ToBuffer(frame), option);
                 if (result != GattCommunicationStatus.Success)
                 {
@@ -567,6 +567,14 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
             DeviceInfoUpdated?.Invoke(_deviceInfo);
             SetStatus(ConnectionStatusKind.Connected);
             EmitLog(LogCategory.Bluetooth, $"BLE GATT connected (Control Pipe: {_deviceInfo.HasControlPipe})");
+            if (_bleWriteChar is not null)
+            {
+                try
+                {
+                    await SendFrameAsync(BudsCommandBuilder.ManagerInfo(), "Send Manager Info Handshake (0x88)");
+                }
+                catch { }
+            }
         }
         catch (Exception ex)
         {

@@ -6,7 +6,7 @@ namespace GalaxyBudsControl.Core.Protocol;
 public static class BudsCommandBuilder
 {
     public static byte[] ManagerInfo() =>
-        SamsungPacketCodec.Encode(SamsungMessageId.ManagerInfo, [0x01, 0x02, 0x22]);
+        SamsungPacketCodec.Encode(SamsungMessageId.ManagerInfo, [0x01, 0x01, 0x22]);
 
     public static byte[] RequestVersionInfo() =>
         SamsungPacketCodec.Encode(SamsungMessageId.VersionInfo);
