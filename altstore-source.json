@@ -23,10 +23,10 @@
         {
           "version": "2.2",
           "buildVersion": "4",
-          "date": "2026-12-29T19:20:00Z",
+          "date": "2026-12-29T19:52:53Z",
           "localizedDescription": "Hardware-verified iOS CoreBluetooth connection overhaul: removes premature 12s timeout that cancelled waking earbuds, adds registerForConnectionEvents + simultaneous Left/Right earbud connects, removes link-dropping A7A48322 CCCD & unsolicited status writes on connect, auto-connects system-paired A7A473E9 earbuds immediately, adds Galaxy Buds Core (SM-R410) & Swift Pair detection, and makes nearby connectable BLE devices immediately selectable.",
           "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl.ipa",
-          "size": 825000,
+          "size": 832640,
           "minOSVersion": "17.0"
         },
         {
@@ -71,7 +71,7 @@
       "title": "Galaxy Buds Control 2.2 — Connection Overhaul",
       "identifier": "galaxy_buds_control_2_2",
       "caption": "Hardware-verified iOS BLE connection engine: no premature timeouts, instant system-event connect, simultaneous Left/Right wait, no link-dropping writes, Buds Core support.",
-      "date": "2026-12-29T19:20:00Z",
+      "date": "2026-12-29T19:52:53Z",
       "tintColor": "#000000",
       "notify": false,
       "url": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",
