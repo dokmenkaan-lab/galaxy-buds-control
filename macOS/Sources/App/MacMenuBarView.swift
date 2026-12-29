@@ -16,7 +16,7 @@ public struct MacMenuBarView: View {
 
     private var session: BudsSessionViewModel { container.sessionViewModel }
     private var settings: SettingsViewModel { container.settingsViewModel }
-    private var palette: MonochromePalette { MonochromePalette.palette(for: settings.appearanceMode) }
+    private var palette: MonochromePalette { settings.palette }
 
     public init(container: MacAppContainer) {
         self.container = container
@@ -93,7 +93,7 @@ public struct MacMenuBarView: View {
         .padding(16)
         .frame(width: 300)
         .background(palette.background)
-        .monochromePalette(palette)
+        .environment(\.monochromePalette, palette)
         .preferredColorScheme(settings.appearanceMode.colorScheme)
     }
 

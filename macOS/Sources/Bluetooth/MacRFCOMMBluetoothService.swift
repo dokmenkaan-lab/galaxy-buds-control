@@ -200,7 +200,7 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
         }
 
         guard status == kIOReturnSuccess else {
-            throw BudsBluetoothError.commandWriteFailed("IOBluetooth RFCOMM write failed (IOReturn \(status))")
+            throw BudsBluetoothError.writeFailed("IOBluetooth RFCOMM write failed (IOReturn \(status))")
         }
 
         log(.tx, description, hex: frame.hexDescription)

@@ -38,7 +38,7 @@ public struct MacRootView: View {
     private var settings: SettingsViewModel { container.settingsViewModel }
 
     private var palette: MonochromePalette {
-        MonochromePalette.palette(for: settings.appearanceMode)
+        settings.palette
     }
 
     public init(container: MacAppContainer) {
@@ -66,7 +66,7 @@ public struct MacRootView: View {
                     .zIndex(10)
             }
         }
-        .monochromePalette(palette)
+        .environment(\.monochromePalette, palette)
         .preferredColorScheme(settings.appearanceMode.colorScheme)
         .animation(Motion.sheetSpring, value: session.isConnectionSheetPresented)
         .onAppear {
