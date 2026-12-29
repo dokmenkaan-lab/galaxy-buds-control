@@ -157,7 +157,11 @@ public struct ConnectionBottomSheet: View {
                 .padding(.top, 16)
                 .padding(.bottom, 26)
         }
+        #if os(macOS)
+        .frame(maxWidth: 480)
+        #else
         .frame(maxWidth: .infinity)
+        #endif
         .background(
             UnevenRoundedRectangle(
                 topLeadingRadius: 34,

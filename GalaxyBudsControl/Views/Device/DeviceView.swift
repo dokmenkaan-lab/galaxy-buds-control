@@ -151,6 +151,20 @@ public struct DeviceView: View {
             MinimalInfoRow("Peripheral UUID", value: session.deviceInfo.formattedPeripheralID, monospacedValue: true)
             HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
+            #if os(macOS)
+            MinimalInfoRow(
+                "Control Pipe",
+                value: session.deviceInfo.hasSamsungControlPipe ? "Ready (RFCOMM / BLE)" : "Unavailable"
+            )
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            MinimalInfoRow(
+                "State Readback",
+                value: session.deviceInfo.hasReceivedInboundProtocolFrame
+                    ? "Live Hardware Sync"
+                    : "Waiting for Status Frame"
+            )
+            #else
             MinimalInfoRow(
                 "Control Pipe (A7A4)",
                 value: session.deviceInfo.hasSamsungControlPipe ? "Available" : "Unavailable"
@@ -163,6 +177,7 @@ public struct DeviceView: View {
                     ? "Live BLE Notify"
                     : "Write-Only (RFCOMM Restricted on iOS)"
             )
+            #endif
             HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
             MinimalInfoRow("ATT Write Limit", value: "\(session.deviceInfo.maxWriteLength) bytes", monospacedValue: true)

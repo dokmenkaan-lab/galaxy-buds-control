@@ -20,3 +20,14 @@ DerivedData/
 !default.perspectivev3
 *.xccheckout
 *.xcuserstate
+
+# SwiftPM & macOS
+.build/
+.swiftpm/
+*.dmg
+
+# Windows / .NET
+windows/**/bin/
+windows/**/obj/
+*.exe
+

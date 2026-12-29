@@ -1,0 +1,604 @@
+<Window x:Class="GalaxyBudsControl.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:GalaxyBudsControl.App.Controls"
+        Title="Galaxy Buds Control"
+        Width="980" Height="720"
+        MinWidth="800" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource PrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Inter, Arial"
+        Icon="Assets/AppIcon.ico">
+
+    <Grid Background="{DynamicResource BgBrush}">
+        <!-- Main 2-Column Unboxed Monochrome Layout -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="1" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Navigation Rail -->
+            <DockPanel Grid.Column="0" Background="{DynamicResource BgBrush}">
+                <!-- Brand Header -->
+                <StackPanel DockPanel.Dock="Top" Margin="22,26,22,20">
+                    <TextBlock Text="Galaxy Buds"
+                               FontSize="20" FontWeight="Bold"
+                               Foreground="{DynamicResource PrimaryBrush}" />
+                    <TextBlock Text="Control · Windows"
+                               FontSize="12" FontWeight="Medium"
+                               Foreground="{DynamicResource TertiaryBrush}"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+
+                <Border DockPanel.Dock="Top" Style="{StaticResource HairlineDivider}" Margin="20,0,20,16" />
+
+                <!-- Bottom Live Status & Connect Trigger -->
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Border Style="{StaticResource HairlineDivider}" Margin="20,0,20,0" />
+                    <Button x:Name="SidebarStatusButton"
+                            Style="{StaticResource NavRailButton}"
+                            Margin="10,10,10,14"
+                            Click="OnOpenConnectionSheetClick">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="SidebarStatusDot" Width="8" Height="8"
+                                     Fill="{DynamicResource TertiaryBrush}"
+                                     VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <StackPanel>
+                                <TextBlock x:Name="SidebarDeviceName" Text="Galaxy Buds2 Pro"
+                                           FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryBrush}"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                                <TextBlock x:Name="SidebarStatusText" Text="Not Connected"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SecondaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- Navigation Sections -->
+                <StackPanel Margin="12,0,12,0">
+                    <Button x:Name="NavHomeBtn" Content="Home" Style="{StaticResource NavRailButton}" Margin="0,0,0,4" Click="OnNavClick" Tag="Home" />
+                    <Button x:Name="NavControlsBtn" Content="Controls" Style="{StaticResource NavRailButton}" Margin="0,0,0,4" Click="OnNavClick" Tag="Controls" />
+                    <Button x:Name="NavDeviceBtn" Content="Device" Style="{StaticResource NavRailButton}" Margin="0,0,0,4" Click="OnNavClick" Tag="Device" />
+                    <Button x:Name="NavSettingsBtn" Content="Settings" Style="{StaticResource NavRailButton}" Click="OnNavClick" Tag="Settings" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Crisp Vertical Hairline Separator -->
+            <Border Grid.Column="1" Background="{DynamicResource HairlineBrush}" />
+
+            <!-- Main Scrollable Content Area (Generous Whitespace, Zero Boxed Cards) -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid MaxWidth="680" HorizontalAlignment="Center" Margin="44,32,44,48">
+
+                    <!-- ==================== 1. HOME SCREEN ==================== -->
+                    <StackPanel x:Name="HomePanel" Visibility="Visible">
+                        <DockPanel Margin="0,0,0,24">
+                            <Button DockPanel.Dock="Right"
+                                    Style="{StaticResource SecondaryMonochromeButton}"
+                                    Content="Connect"
+                                    Padding="16,8"
+                                    VerticalAlignment="Center"
+                                    Click="OnOpenConnectionSheetClick" />
+                            <StackPanel>
+                                <TextBlock x:Name="HomeDeviceTitle" Text="Galaxy Buds2 Pro"
+                                           FontSize="32" FontWeight="Bold"
+                                           Foreground="{DynamicResource PrimaryBrush}" />
+                                <TextBlock x:Name="HomeDeviceSubtitle" Text="SM-R510"
+                                           FontSize="13" FontWeight="Medium"
+                                           Foreground="{DynamicResource SecondaryBrush}" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Sculpted Vector Galaxy Buds Illustration -->
+                        <Border HorizontalAlignment="Center" Margin="0,12,0,12" Cursor="Hand" MouseLeftButtonUp="OnHomeArtworkClick">
+                            <controls:BudsIllustrationControl x:Name="HomeIllustration" />
+                        </Border>
+
+                        <!-- Connection Status Headline -->
+                        <StackPanel HorizontalAlignment="Center" Margin="0,4,0,28">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Ellipse x:Name="HomeStatusDot" Width="8" Height="8"
+                                         Fill="{DynamicResource TertiaryBrush}"
+                                         VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBlock x:Name="HomeStatusHeadline" Text="Searching for Galaxy Buds…"
+                                           FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryBrush}" />
+                                <TextBlock x:Name="HomeTransportBadge" Text=""
+                                           FontSize="13"
+                                           Foreground="{DynamicResource SecondaryBrush}"
+                                           VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+
+                            <TextBlock x:Name="HomeStatusDetail"
+                                       Text="Pair your Galaxy Buds in Windows Settings → Bluetooth &amp; devices, then open the case."
+                                       FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="440"
+                                       Foreground="{DynamicResource SecondaryBrush}" Margin="0,8,0,0" />
+
+                            <Button x:Name="HomeConnectPrimaryBtn"
+                                    Content="Connect Earbuds"
+                                    Style="{StaticResource PrimaryMonochromeButton}"
+                                    MinWidth="220" Margin="0,16,0,0"
+                                    Click="OnHomeConnectPrimaryClick" />
+                        </StackPanel>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,0,0,28" />
+
+                        <!-- Battery Telemetry (Unboxed Large Typography) -->
+                        <DockPanel Margin="0,0,0,16">
+                            <TextBlock x:Name="HomeBatterySource" DockPanel.Dock="Right" Text=""
+                                       FontSize="12" Foreground="{DynamicResource TertiaryBrush}" />
+                            <TextBlock Text="BATTERY" Style="{StaticResource SectionEyebrow}" Margin="0" />
+                        </DockPanel>
+
+                        <Grid Margin="0,0,0,30">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left Battery -->
+                            <StackPanel Grid.Column="0" HorizontalAlignment="Center" Width="150">
+                                <TextBlock x:Name="LeftBatText" Text="—" FontSize="34" FontWeight="Light"
+                                           HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                                <Grid Height="3" Margin="18,10,18,8">
+                                    <Border Background="{DynamicResource TrackBrush}" CornerRadius="2" />
+                                    <Border x:Name="LeftBatBar" Background="{DynamicResource PrimaryBrush}"
+                                            CornerRadius="2" HorizontalAlignment="Left" Width="0" />
+                                </Grid>
+                                <TextBlock Text="Left" FontSize="13" FontWeight="Medium" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                                <TextBlock x:Name="LeftBatMeta" Text="" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TertiaryBrush}" />
+                            </StackPanel>
+
+                            <Border Grid.Column="1" Background="{DynamicResource HairlineBrush}" Height="64" />
+
+                            <!-- Right Battery -->
+                            <StackPanel Grid.Column="2" HorizontalAlignment="Center" Width="150">
+                                <TextBlock x:Name="RightBatText" Text="—" FontSize="34" FontWeight="Light"
+                                           HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                                <Grid Height="3" Margin="18,10,18,8">
+                                    <Border Background="{DynamicResource TrackBrush}" CornerRadius="2" />
+                                    <Border x:Name="RightBatBar" Background="{DynamicResource PrimaryBrush}"
+                                            CornerRadius="2" HorizontalAlignment="Left" Width="0" />
+                                </Grid>
+                                <TextBlock Text="Right" FontSize="13" FontWeight="Medium" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                                <TextBlock x:Name="RightBatMeta" Text="" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TertiaryBrush}" />
+                            </StackPanel>
+
+                            <Border Grid.Column="3" Background="{DynamicResource HairlineBrush}" Height="64" />
+
+                            <!-- Case Battery -->
+                            <StackPanel Grid.Column="4" HorizontalAlignment="Center" Width="150">
+                                <TextBlock x:Name="CaseBatText" Text="—" FontSize="34" FontWeight="Light"
+                                           HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                                <Grid Height="3" Margin="18,10,18,8">
+                                    <Border Background="{DynamicResource TrackBrush}" CornerRadius="2" />
+                                    <Border x:Name="CaseBatBar" Background="{DynamicResource PrimaryBrush}"
+                                            CornerRadius="2" HorizontalAlignment="Left" Width="0" />
+                                </Grid>
+                                <TextBlock Text="Case" FontSize="13" FontWeight="Medium" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                                <TextBlock x:Name="CaseBatMeta" Text="" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TertiaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,0,0,28" />
+
+                        <!-- Home Listening Mode Selector -->
+                        <DockPanel Margin="0,0,0,14">
+                            <TextBlock x:Name="HomeListeningModeLabel" DockPanel.Dock="Right" Text="Off"
+                                       FontSize="13" FontWeight="Medium" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="LISTENING MODE" Style="{StaticResource SectionEyebrow}" Margin="0" />
+                        </DockPanel>
+
+                        <Border Background="{DynamicResource TrackBrush}" CornerRadius="12" Padding="4">
+                            <UniformGrid x:Name="HomeListeningGrid" Rows="1" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ==================== 2. CONTROLS SCREEN ==================== -->
+                    <StackPanel x:Name="ControlsPanel" Visibility="Collapsed">
+                        <TextBlock Text="Controls" FontSize="32" FontWeight="Bold"
+                                   Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,20" />
+
+                        <TextBlock x:Name="ControlsNotice"
+                                   Text="Connect your Galaxy Buds to apply noise control, equalizer, and touch gestures."
+                                   FontSize="13" Foreground="{DynamicResource SecondaryBrush}"
+                                   TextWrapping="Wrap" Margin="0,0,0,20" />
+
+                        <!-- Noise Control -->
+                        <TextBlock Text="NOISE CONTROL" Style="{StaticResource SectionEyebrow}" />
+                        <Border Background="{DynamicResource TrackBrush}" CornerRadius="12" Padding="4" Margin="0,0,0,16">
+                            <UniformGrid x:Name="ControlsListeningGrid" Rows="1" />
+                        </Border>
+
+                        <!-- ANC Strength (Dynamic per model) -->
+                        <StackPanel x:Name="AncStrengthRow" Margin="0,0,0,14" Visibility="Collapsed">
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock x:Name="AncStrengthValue" DockPanel.Dock="Right" Text="Level 4"
+                                           FontSize="13" Foreground="{DynamicResource SecondaryBrush}" />
+                                <TextBlock Text="ANC Strength" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                            </DockPanel>
+                            <Slider x:Name="AncStrengthSlider" Minimum="0" Maximum="4" TickFrequency="1"
+                                    Style="{StaticResource MonochromeSlider}" ValueChanged="OnAncStrengthChanged" />
+                        </StackPanel>
+
+                        <DockPanel Margin="0,8,0,12">
+                            <CheckBox x:Name="AncOneEarbudToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnAncOneEarbudClick" />
+                            <StackPanel>
+                                <TextBlock Text="ANC with One Earbud" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                                <TextBlock Text="Keep Active Noise Cancelling active when wearing a single earbud" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,16,0,24" />
+
+                        <!-- Ambient Sound & Smart Audio -->
+                        <TextBlock Text="AMBIENT &amp; SMART AUDIO" Style="{StaticResource SectionEyebrow}" />
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="AmbientVolValue" DockPanel.Dock="Right" Text="Medium"
+                                       FontSize="13" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="Ambient Sound Volume" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <Slider x:Name="AmbientVolSlider" Minimum="0" Maximum="2" TickFrequency="1"
+                                Style="{StaticResource MonochromeSlider}" Margin="0,0,0,14" ValueChanged="OnAmbientVolumeChanged" />
+
+                        <DockPanel x:Name="ExtraHighAmbientRow" Margin="0,6,0,10">
+                            <CheckBox x:Name="ExtraHighAmbientToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnExtraHighAmbientClick" />
+                            <TextBlock Text="Extra High Ambient Volume" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+
+                        <DockPanel Margin="0,6,0,10">
+                            <CheckBox x:Name="AmbientCallsToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnAmbientCallsClick" />
+                            <TextBlock Text="Use Ambient Sound During Calls" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+
+                        <DockPanel x:Name="VoiceDetectRow" Margin="0,6,0,10">
+                            <CheckBox x:Name="VoiceDetectToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnVoiceDetectClick" />
+                            <StackPanel>
+                                <TextBlock Text="Voice Detect" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                                <TextBlock Text="Automatically switch to Ambient when you speak" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <DockPanel x:Name="SirenDetectRow" Margin="0,6,0,10" Visibility="Collapsed">
+                            <CheckBox x:Name="SirenDetectToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnSirenDetectClick" />
+                            <TextBlock Text="Siren Detection" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+
+                        <DockPanel x:Name="AdaptiveVolumeRow" Margin="0,6,0,10" Visibility="Collapsed">
+                            <CheckBox x:Name="AdaptiveVolumeToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnAdaptiveVolumeClick" />
+                            <TextBlock Text="Adaptive Volume" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+
+                        <DockPanel x:Name="PauseRemovedRow" Margin="0,6,0,10" Visibility="Collapsed">
+                            <CheckBox x:Name="PauseRemovedToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnPauseRemovedClick" />
+                            <TextBlock Text="Pause Media When Removed" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,18,0,24" />
+
+                        <!-- Equalizer -->
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock x:Name="ActiveEqLabel" DockPanel.Dock="Right" Text="Normal"
+                                       FontSize="13" FontWeight="Medium" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="EQUALIZER" Style="{StaticResource SectionEyebrow}" Margin="0" />
+                        </DockPanel>
+
+                        <WrapPanel x:Name="EqPresetPanel" Margin="0,0,0,14" />
+
+                        <!-- 9-Band Custom EQ (Buds3 / Buds4 series) -->
+                        <StackPanel x:Name="CustomEqContainer" Visibility="Collapsed" Margin="0,6,0,10">
+                            <TextBlock Text="9-BAND CUSTOM CURVE (-10 dB to +10 dB)" Style="{StaticResource SectionEyebrow}" />
+                            <UniformGrid x:Name="CustomEqSlidersGrid" Rows="1" Height="150" />
+                        </StackPanel>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,18,0,24" />
+
+                        <!-- Touch / Pinch Controls -->
+                        <TextBlock x:Name="TouchSectionHeader" Text="TOUCH CONTROLS" Style="{StaticResource SectionEyebrow}" />
+                        <DockPanel Margin="0,4,0,10">
+                            <CheckBox x:Name="TouchMasterToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnTouchSettingClick" />
+                            <TextBlock Text="Enable Touch &amp; Gesture Controls" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,4,0,10">
+                            <CheckBox x:Name="TouchSingleToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnTouchSettingClick" />
+                            <TextBlock Text="Single Tap / Pinch (Play &amp; Pause)" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,4,0,10">
+                            <CheckBox x:Name="TouchDoubleToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnTouchSettingClick" />
+                            <TextBlock Text="Double Tap / Pinch (Next Track)" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,4,0,10">
+                            <CheckBox x:Name="TouchTripleToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnTouchSettingClick" />
+                            <TextBlock Text="Triple Tap / Pinch (Previous Track)" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,4,0,10">
+                            <CheckBox x:Name="TouchHoldToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnTouchSettingClick" />
+                            <TextBlock Text="Touch / Pinch and Hold" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel x:Name="EdgeDoubleTapRow" Margin="0,4,0,10">
+                            <CheckBox x:Name="EdgeDoubleTapToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnEdgeDoubleTapClick" />
+                            <TextBlock Text="Double-Tap Earbud Edge for Volume" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel x:Name="SwipeVolumeRow" Margin="0,4,0,10" Visibility="Collapsed">
+                            <CheckBox x:Name="SwipeVolumeToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnTouchSettingClick" />
+                            <TextBlock Text="Swipe Blade Stem for Volume" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel x:Name="BladeLightRow" Margin="0,8,0,10" Visibility="Collapsed">
+                            <ComboBox x:Name="BladeLightCombo" DockPanel.Dock="Right" Width="150" SelectionChanged="OnBladeLightChanged" />
+                            <TextBlock Text="Blade Lights (Buds3 Pro)" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,18,0,24" />
+
+                        <!-- Find My Earbuds -->
+                        <TextBlock Text="FIND MY EARBUDS" Style="{StaticResource SectionEyebrow}" />
+                        <UniformGrid Columns="3" Margin="0,0,0,16">
+                            <Button x:Name="FindStartStopBtn" Content="Ring Earbuds" Style="{StaticResource PrimaryMonochromeButton}" Margin="0,0,8,0" Click="OnFindToggleClick" />
+                            <Button x:Name="FindMuteLeftBtn" Content="Mute Left" Style="{StaticResource SecondaryMonochromeButton}" Margin="4,0,4,0" Click="OnFindMuteLeftClick" />
+                            <Button x:Name="FindMuteRightBtn" Content="Mute Right" Style="{StaticResource SecondaryMonochromeButton}" Margin="8,0,0,0" Click="OnFindMuteRightClick" />
+                        </UniformGrid>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,14,0,24" />
+
+                        <!-- Factory Reset (Confirmation Required) -->
+                        <TextBlock Text="DEVICE RESET" Style="{StaticResource SectionEyebrow}" />
+                        <Button x:Name="FactoryResetBtn" Content="Reset Earbuds to Factory Defaults…"
+                                Style="{StaticResource SecondaryMonochromeButton}"
+                                HorizontalAlignment="Stretch"
+                                Click="OnFactoryResetClick" />
+                    </StackPanel>
+
+                    <!-- ==================== 3. DEVICE SCREEN ==================== -->
+                    <StackPanel x:Name="DevicePanel" Visibility="Collapsed">
+                        <DockPanel Margin="0,0,0,24">
+                            <Button DockPanel.Dock="Right" Content="Refresh" Style="{StaticResource SecondaryMonochromeButton}" Padding="14,7" Click="OnRefreshTelemetryClick" />
+                            <TextBlock Text="Device" FontSize="32" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+
+                        <TextBlock Text="FIRMWARE &amp; HARDWARE" Style="{StaticResource SectionEyebrow}" />
+
+                        <DockPanel Margin="0,0,0,12">
+                            <ComboBox x:Name="ModelProfileCombo" DockPanel.Dock="Right" Width="210" SelectionChanged="OnModelProfileChanged" />
+                            <TextBlock Text="Model Profile" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,6,0,10" />
+
+                        <DockPanel Margin="0,4,0,10">
+                            <TextBlock x:Name="DevModelNumber" DockPanel.Dock="Right" Text="SM-R510" FontFamily="Consolas" FontSize="14" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="Model Number" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,4,0,10" />
+
+                        <DockPanel Margin="0,4,0,10">
+                            <TextBlock x:Name="DevFirmware" DockPanel.Dock="Right" Text="Unavailable" FontFamily="Consolas" FontSize="14" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="Firmware Version" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,4,0,10" />
+
+                        <DockPanel Margin="0,4,0,10">
+                            <TextBlock x:Name="DevAddress" DockPanel.Dock="Right" Text="—" FontFamily="Consolas" FontSize="14" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="Bluetooth Address" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,4,0,10" />
+
+                        <DockPanel Margin="0,4,0,10">
+                            <TextBlock x:Name="DevTransport" DockPanel.Dock="Right" Text="Not Connected" FontSize="14" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="Transport" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,4,0,10" />
+
+                        <DockPanel Margin="0,4,0,10">
+                            <TextBlock x:Name="DevReadback" DockPanel.Dock="Right" Text="—" FontSize="14" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="State Readback" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,4,0,10" />
+
+                        <DockPanel Margin="0,4,0,18">
+                            <TextBlock x:Name="DevRssi" DockPanel.Dock="Right" Text="—" FontFamily="Consolas" FontSize="14" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="Signal (RSSI)" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+
+                        <UniformGrid Columns="2" Margin="0,4,0,28">
+                            <Button x:Name="DevConnectDisconnectBtn" Content="Connect" Style="{StaticResource PrimaryMonochromeButton}" Margin="0,0,6,0" Click="OnDeviceConnectToggleClick" />
+                            <Button Content="Open Bluetooth Settings" Style="{StaticResource SecondaryMonochromeButton}" Margin="6,0,0,0" Click="OnOpenWindowsBluetoothClick" />
+                        </UniformGrid>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,0,0,24" />
+
+                        <!-- Device Logs -->
+                        <DockPanel Margin="0,0,0,12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Copy Report" Style="{StaticResource SecondaryMonochromeButton}" Padding="12,5" FontSize="12" Margin="0,0,6,0" Click="OnCopyReportClick" />
+                                <Button Content="Export .txt" Style="{StaticResource SecondaryMonochromeButton}" Padding="12,5" FontSize="12" Margin="0,0,6,0" Click="OnExportLogsClick" />
+                                <Button Content="Clear" Style="{StaticResource SecondaryMonochromeButton}" Padding="12,5" FontSize="12" Click="OnClearLogsClick" />
+                            </StackPanel>
+                            <TextBlock Text="DEVICE LOGS" Style="{StaticResource SectionEyebrow}" Margin="0" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <TextBox x:Name="LogsTextBox"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 FontFamily="Consolas"
+                                 FontSize="12"
+                                 Height="260"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Background="{DynamicResource BgBrush}"
+                                 Foreground="{DynamicResource SecondaryBrush}"
+                                 BorderBrush="{DynamicResource HairlineBrush}"
+                                 BorderThickness="1"
+                                 Padding="12" />
+                    </StackPanel>
+
+                    <!-- ==================== 4. SETTINGS SCREEN (Strictly 4 Sections) ==================== -->
+                    <StackPanel x:Name="SettingsPanel" Visibility="Collapsed">
+                        <TextBlock Text="Settings" FontSize="32" FontWeight="Bold"
+                                   Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,28" />
+
+                        <!-- 1. White / Black Appearance -->
+                        <TextBlock Text="APPEARANCE" Style="{StaticResource SectionEyebrow}" />
+                        <Border Background="{DynamicResource TrackBrush}" CornerRadius="12" Padding="4" Margin="0,0,0,28">
+                            <UniformGrid Columns="2">
+                                <Button x:Name="ThemeWhiteBtn" Content="White" Style="{StaticResource SegmentOptionButton}" Click="OnThemeWhiteClick" />
+                                <Button x:Name="ThemeBlackBtn" Content="Black" Style="{StaticResource SegmentOptionButton}" Click="OnThemeBlackClick" />
+                            </UniformGrid>
+                        </Border>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,0,0,26" />
+
+                        <!-- 2. Auto Reconnect -->
+                        <TextBlock Text="CONNECTION" Style="{StaticResource SectionEyebrow}" />
+                        <DockPanel Margin="0,0,0,26">
+                            <CheckBox x:Name="AutoReconnectToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnAutoReconnectClick" />
+                            <StackPanel>
+                                <TextBlock Text="Auto Reconnect" FontSize="15" Foreground="{DynamicResource PrimaryBrush}" />
+                                <TextBlock Text="Automatically restore the RFCOMM / BLE link to your last paired Galaxy Buds"
+                                           FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,0,0,26" />
+
+                        <!-- 3. Notifications -->
+                        <TextBlock Text="NOTIFICATIONS" Style="{StaticResource SectionEyebrow}" />
+                        <DockPanel Margin="0,0,0,14">
+                            <CheckBox x:Name="NotifMasterToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnNotifSettingClick" />
+                            <TextBlock Text="Allow Desktop Notifications" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,10">
+                            <CheckBox x:Name="NotifConnectedToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnNotifSettingClick" />
+                            <TextBlock Text="Connected" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,10">
+                            <CheckBox x:Name="NotifDisconnectedToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnNotifSettingClick" />
+                            <TextBlock Text="Disconnected" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,10">
+                            <CheckBox x:Name="NotifLowBatToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnNotifSettingClick" />
+                            <TextBlock Text="Low Battery (15%)" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,10">
+                            <CheckBox x:Name="NotifChargeStartToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnNotifSettingClick" />
+                            <TextBlock Text="Charging Started" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,26">
+                            <CheckBox x:Name="NotifChargeDoneToggle" DockPanel.Dock="Right" Style="{StaticResource MonochromeToggle}" Click="OnNotifSettingClick" />
+                            <TextBlock Text="Charging Completed" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </DockPanel>
+
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,0,0,26" />
+
+                        <!-- 4. About -->
+                        <TextBlock Text="ABOUT" Style="{StaticResource SectionEyebrow}" />
+                        <TextBlock Text="Galaxy Buds Control 2.2 (Windows)" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" />
+                        <TextBlock Text="Native WinRT Bluetooth Classic RFCOMM/SPP &amp; BLE controller supporting Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds Core, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro. Strictly pure White and Black monochrome. MIT Open Source."
+                                   FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryBrush}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- ==================== ANIMATED CONNECTION BOTTOM SHEET OVERLAY ==================== -->
+        <Grid x:Name="ConnectionSheetOverlay" Visibility="Collapsed">
+            <!-- Scrim Backdrop -->
+            <Border Background="{DynamicResource ScrimBrush}" MouseLeftButtonUp="OnSheetScrimClick" />
+
+            <!-- Floating Monochrome Bottom Sheet -->
+            <Border x:Name="ConnectionSheetSurface"
+                    Width="460"
+                    MaxHeight="640"
+                    VerticalAlignment="Bottom"
+                    HorizontalAlignment="Center"
+                    Background="{DynamicResource SheetBgBrush}"
+                    BorderBrush="{DynamicResource HairlineBrush}"
+                    BorderThickness="1,1,1,0"
+                    CornerRadius="28,28,0,0"
+                    Padding="28,14,28,26">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="SheetTranslate" Y="420" />
+                </Border.RenderTransform>
+
+                <StackPanel>
+                    <!-- Subtle Grabber Pill -->
+                    <Border Width="38" Height="4" CornerRadius="2"
+                            Background="{DynamicResource HairlineBrush}"
+                            HorizontalAlignment="Center" Margin="0,0,0,16" />
+
+                    <!-- Sheet Header -->
+                    <TextBlock x:Name="SheetDeviceName" Text="Galaxy Buds2 Pro"
+                               FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               Foreground="{DynamicResource PrimaryBrush}" />
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,8">
+                        <TextBlock x:Name="SheetCheckmark" Text="✓" FontSize="16" FontWeight="Bold"
+                                   Foreground="{DynamicResource CheckmarkBrush}" Margin="0,0,6,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="SheetStatusLine" Text="Searching nearby…"
+                                   FontSize="14" Foreground="{DynamicResource SecondaryBrush}" />
+                    </StackPanel>
+
+                    <!-- Animated Opening Case Illustration -->
+                    <controls:BudsIllustrationControl x:Name="SheetIllustration" HorizontalAlignment="Center" Margin="0,4,0,4" />
+
+                    <!-- Sheet Battery Strip -->
+                    <Grid Margin="0,4,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                            <TextBlock x:Name="SheetLeftBat" Text="—" FontSize="20" FontWeight="Light" HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                            <TextBlock Text="Left" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Background="{DynamicResource HairlineBrush}" Height="28" />
+                        <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                            <TextBlock x:Name="SheetRightBat" Text="—" FontSize="20" FontWeight="Light" HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                            <TextBlock Text="Right" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </StackPanel>
+                        <Border Grid.Column="3" Background="{DynamicResource HairlineBrush}" Height="28" />
+                        <StackPanel Grid.Column="4" HorizontalAlignment="Center">
+                            <TextBlock x:Name="SheetCaseBat" Text="—" FontSize="20" FontWeight="Light" HorizontalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                            <TextBlock Text="Case" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Sheet Error / Hint Notice -->
+                    <TextBlock x:Name="SheetNoticeText" Visibility="Collapsed"
+                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                               Foreground="{DynamicResource SecondaryBrush}" Margin="0,0,0,12" />
+
+                    <!-- Connected ANC Quick Reveal -->
+                    <StackPanel x:Name="SheetConnectedAncPanel" Visibility="Collapsed" Margin="0,4,0,14">
+                        <Border Style="{StaticResource HairlineDivider}" Margin="0,0,0,14" />
+                        <TextBlock Text="NOISE CONTROL" Style="{StaticResource SectionEyebrow}" Margin="0,0,0,8" />
+                        <Border Background="{DynamicResource TrackBrush}" CornerRadius="10" Padding="3">
+                            <UniformGrid x:Name="SheetListeningGrid" Rows="1" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Discovered & Paired Device List -->
+                    <ScrollViewer x:Name="SheetDeviceListScroll" MaxHeight="164" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12">
+                        <StackPanel x:Name="SheetDeviceListPanel" />
+                    </ScrollViewer>
+
+                    <!-- Sheet Footer Buttons -->
+                    <Button x:Name="SheetPrimaryBtn" Content="Connect"
+                            Style="{StaticResource PrimaryMonochromeButton}"
+                            Margin="0,0,0,8" Click="OnSheetPrimaryClick" />
+                    <Button x:Name="SheetSecondaryBtn" Content="Cancel"
+                            Style="{StaticResource SecondaryMonochromeButton}"
+                            Click="OnSheetSecondaryClick" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

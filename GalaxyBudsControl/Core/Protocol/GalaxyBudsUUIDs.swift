@@ -14,6 +14,25 @@ import Foundation
 /// Uses computed `CBUUID` properties backed by immutable `String` constants
 /// to remain strictly Swift 6 concurrency-safe without non-Sendable globals.
 public enum GalaxyBudsUUIDs {
+    // MARK: - Samsung Bluetooth Classic RFCOMM / SPP Service UUIDs (macOS & Windows)
+
+    /// Primary Samsung SPP RFCOMM UUID for Buds2, Buds2 Pro, Buds FE, Buds Core, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro.
+    public static let samsungRFCOMMNewUUIDString = "2E73A4AD-332D-41FC-90E2-16BEF06523F2"
+    /// Standard Bluetooth SIG SPP RFCOMM UUID (primary for Galaxy Buds Pro; fallback for all generations).
+    public static let samsungRFCOMMStandardUUIDString = "00001101-0000-1000-8000-00805F9B34FB"
+    /// Samsung SMEP alternative RFCOMM SPP UUID.
+    public static let samsungRFCOMMSmepUUIDString = "F8620674-A1ED-41AB-A8B9-DE9AD655729D"
+    /// Legacy Samsung SPP RFCOMM UUID fallback.
+    public static let samsungRFCOMMLegacyUUIDString = "00001102-0000-1000-8000-00805F9B34FD"
+
+    /// Ordered RFCOMM service UUIDs queried when connecting over Bluetooth Classic SPP on macOS/Windows.
+    public static let rfcommServiceUUIDStrings: [String] = [
+        samsungRFCOMMNewUUIDString,
+        samsungRFCOMMStandardUUIDString,
+        samsungRFCOMMSmepUUIDString,
+        samsungRFCOMMLegacyUUIDString
+    ]
+
     // MARK: - Samsung Private BLE Control Pipe
 
     /// Samsung vendor GATT service exposing the serial data path over BLE.

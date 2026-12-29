@@ -12,18 +12,29 @@ import UserNotifications
 /// Production `UNUserNotificationCenter` implementation of `NotificationServiceProtocol`.
 @MainActor
 public final class LocalNotificationService: NSObject, NotificationServiceProtocol {
-    private let center: UNUserNotificationCenter
+    private let center: UNUserNotificationCenter?
 
-    public init(center: UNUserNotificationCenter = .current()) {
-        self.center = center
+    public init(center: UNUserNotificationCenter? = nil) {
+        if let center {
+            self.center = center
+        } else {
+            #if os(macOS)
+            self.center = Bundle.main.bundleURL.pathExtension == "app"
+                ? UNUserNotificationCenter.current()
+                : nil
+            #else
+            self.center = UNUserNotificationCenter.current()
+            #endif
+        }
         super.init()
     }
 
     public func configure() {
-        center.delegate = self
+        center?.delegate = self
     }
 
     public func authorizationStatus() async -> NotificationAuthStatus {
+        guard let center else { return .notDetermined }
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
         case .notDetermined:
@@ -41,6 +52,7 @@ public final class LocalNotificationService: NSObject, NotificationServiceProtoc
 
     @discardableResult
     public func requestAuthorization() async -> Bool {
+        guard let center else { return false }
         do {
             return try await center.requestAuthorization(options: [.alert, .sound])
         } catch {
@@ -49,6 +61,7 @@ public final class LocalNotificationService: NSObject, NotificationServiceProtoc
     }
 
     public func post(event: BudsNotificationEvent, preferences: NotificationPreferences) async {
+        guard let center else { return }
         guard preferences.isEnabled else { return }
         guard shouldDeliver(event: event, preferences: preferences) else { return }
 

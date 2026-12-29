@@ -7,7 +7,9 @@
 //
 
 import SwiftUI
+#if os(iOS)
 import UIKit
+#endif
 
 public struct SettingsView: View {
     @Environment(\.monochromePalette) private var palette
@@ -57,7 +59,9 @@ public struct SettingsView: View {
             }
             .scrollIndicators(.hidden)
             .background(palette.background.ignoresSafeArea())
+            #if os(iOS)
             .toolbar(.hidden, for: .navigationBar)
+            #endif
             .task {
                 await settings.refreshNotificationStatus()
             }
@@ -139,6 +143,7 @@ public struct SettingsView: View {
             .padding(.vertical, 12)
 
             if settings.notificationAuthStatus == .denied {
+                #if os(iOS)
                 Button("Open iOS Notification Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         openURL(url)
@@ -147,6 +152,16 @@ public struct SettingsView: View {
                 .buttonStyle(MonochromeSecondaryButtonStyle())
                 .padding(.horizontal, LayoutMetrics.horizontalPadding)
                 .padding(.top, 8)
+                #elseif os(macOS)
+                Button("Open macOS Notification Settings") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+                        openURL(url)
+                    }
+                }
+                .buttonStyle(MonochromeSecondaryButtonStyle())
+                .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                .padding(.top, 8)
+                #endif
             }
 
             if prefs.isEnabled {
@@ -216,7 +231,8 @@ public struct SettingsView: View {
     // MARK: - 4. About
 
     private var aboutSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let shortVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.2"
+        return VStack(alignment: .leading, spacing: 0) {
             MinimalSectionHeader("About")
 
             NavigationLink {
@@ -227,7 +243,7 @@ public struct SettingsView: View {
                         Text("About Galaxy Buds Control")
                             .font(.system(size: 16))
                             .foregroundStyle(palette.primary)
-                        Text("Version 1.0 · BLE Protocol & Limitations")
+                        Text("Version \(shortVersion) · Bluetooth Protocol & Details")
                             .font(.system(size: 13))
                             .foregroundStyle(palette.secondary)
                     }

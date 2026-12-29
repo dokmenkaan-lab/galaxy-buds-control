@@ -5,14 +5,26 @@ on:
     branches: [main]
     paths-ignore:
       - 'docs/**'
+      - 'macOS/**'
+      - 'windows/**'
+      - 'Package.swift'
+      - 'scripts/build_macos_dmg.sh'
       - '.github/workflows/pages.yml'
+      - '.github/workflows/build-macos.yml'
+      - '.github/workflows/build-windows.yml'
       - 'README.md'
       - 'BUILD.md'
   pull_request:
     branches: [main]
     paths-ignore:
       - 'docs/**'
+      - 'macOS/**'
+      - 'windows/**'
+      - 'Package.swift'
+      - 'scripts/build_macos_dmg.sh'
       - '.github/workflows/pages.yml'
+      - '.github/workflows/build-macos.yml'
+      - '.github/workflows/build-windows.yml'
       - 'README.md'
       - 'BUILD.md'
   workflow_dispatch:

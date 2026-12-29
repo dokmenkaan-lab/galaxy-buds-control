@@ -1,0 +1,83 @@
+name: Build & Publish Windows EXE
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/build-windows.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Test & Build Windows x64 Portable EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run Windows Core xUnit tests
+        run: dotnet test windows/GalaxyBudsControl.Tests/GalaxyBudsControl.Tests.csproj -c Release --verbosity normal
+
+      - name: Publish self-contained single-file Windows x64 EXE
+        shell: pwsh
+        run: |
+          dotnet publish windows/GalaxyBudsControl.App/GalaxyBudsControl.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o build/windows/publish
+
+          New-Item -ItemType Directory -Force -Path build/windows/release | Out-Null
+          Copy-Item build/windows/publish/GalaxyBudsControl.exe build/windows/release/GalaxyBudsControl-Windows-x64.exe
+          Compress-Archive -Path build/windows/release/GalaxyBudsControl-Windows-x64.exe -DestinationPath build/windows/release/GalaxyBudsControl-Windows-x64.zip -Force
+          Get-ChildItem build/windows/release | Format-Table Name, Length
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: GalaxyBudsControl-Windows
+          path: |
+            build/windows/release/GalaxyBudsControl-Windows-x64.exe
+            build/windows/release/GalaxyBudsControl-Windows-x64.zip
+          retention-days: 30
+
+      - name: Attach Windows EXE & ZIP to GitHub Release v2.2
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v2.2"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag `
+              build/windows/release/GalaxyBudsControl-Windows-x64.exe `
+              build/windows/release/GalaxyBudsControl-Windows-x64.zip `
+              --clobber
+          } else {
+            gh release create $tag `
+              build/windows/release/GalaxyBudsControl-Windows-x64.exe `
+              build/windows/release/GalaxyBudsControl-Windows-x64.zip `
+              --title "Galaxy Buds Control 2.2 (iOS, macOS & Windows)" `
+              --notes "Native iOS IPA, Universal macOS DMG (Apple Silicon + Intel, IOBluetooth RFCOMM + CoreBluetooth BLE), and Windows x64 portable EXE (WinRT RFCOMM + BLE)."
+          }

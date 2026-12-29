@@ -1,0 +1,15 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Pure White Mode (#FFFFFF) — Strict Monochrome -->
+    <SolidColorBrush x:Key="BgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SheetBgBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#000000" />
+    <SolidColorBrush x:Key="SecondaryBrush" Color="#5C5C5C" />
+    <SolidColorBrush x:Key="TertiaryBrush" Color="#8E8E8E" />
+    <SolidColorBrush x:Key="InversePrimaryBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="HairlineBrush" Color="#1A000000" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#EFEFEF" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="#44000000" />
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#08000000" />
+    <SolidColorBrush x:Key="CheckmarkBrush" Color="#16A34A" />
+</ResourceDictionary>

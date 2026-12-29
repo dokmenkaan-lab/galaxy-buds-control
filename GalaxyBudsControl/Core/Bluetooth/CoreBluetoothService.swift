@@ -118,10 +118,16 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         self.eventContinuation = continuation
         super.init()
 
+        #if os(iOS)
         let options: [String: Any] = [
             CBCentralManagerOptionShowPowerAlertKey: true,
             CBCentralManagerOptionRestoreIdentifierKey: Self.restoreIdentifier
         ]
+        #else
+        let options: [String: Any] = [
+            CBCentralManagerOptionShowPowerAlertKey: true
+        ]
+        #endif
         self.centralManager = CBCentralManager(delegate: self, queue: .main, options: options)
     }
 
@@ -421,12 +427,14 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     }
 
     private func watchConnectionEvents() {
+        #if os(iOS)
         guard centralManager.state == .poweredOn else { return }
         if !rememberedPeripheralIDs.isEmpty {
             centralManager.registerForConnectionEvents(options: [.peripheralUUIDs: rememberedPeripheralIDs])
         } else {
             centralManager.registerForConnectionEvents(options: [.serviceUUIDs: [GalaxyBudsUUIDs.samsungControlService]])
         }
+        #endif
     }
 
     // MARK: - Scan, Retrieval & Gentle Maintenance Loop
@@ -1424,6 +1432,7 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
         }
     }
 
+    #if os(iOS)
     public nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
         let restoredID = ((dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral])?.first)?.identifier
         MainActor.assumeIsolated {
@@ -1458,6 +1467,7 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
             }
         }
     }
+    #endif
 
     public nonisolated func centralManager(
         _ central: CBCentralManager,

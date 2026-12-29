@@ -10,10 +10,10 @@
         localStorage.getItem("color-scheme") ?? "light dark";
     } catch {}
   </script>
-  <title>Galaxy Buds Control — iOS için Beyaz &amp; Kara BLE Denetleyici</title>
-  <meta name="description" content="Samsung Galaxy Buds 2, 3, 4, FE ve tüm Pro sürümleri için saf Beyaz ve saf Siyah, tamamen kutusuz yerel iOS BLE denetleyici. Ücretsiz AltStore, SideStore ve Feather kaynağı.">
+  <title>Galaxy Buds Control — iOS, macOS &amp; Windows için Beyaz &amp; Kara Denetleyici</title>
+  <meta name="description" content="Samsung Galaxy Buds 2, 3, 4, FE, Core ve tüm Pro sürümleri için saf Beyaz ve saf Siyah, tamamen kutusuz yerel iOS, macOS ve Windows denetleyici. Ücretsiz IPA, macOS DMG ve Windows EXE.">
   <meta property="og:title" content="Galaxy Buds Control">
-  <meta property="og:description" content="Samsung Galaxy Buds 2, 3, 4, FE ve tüm Pro modelleri için yerel iOS BLE denetleyici. Saf Beyaz ve Siyah.">
+  <meta property="og:description" content="Samsung Galaxy Buds 2, 3, 4, FE, Core ve tüm Pro modelleri için yerel iOS, macOS ve Windows denetleyici. Saf Beyaz ve Siyah.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dokmenkaan-lab.github.io/galaxy-buds-control/">
   <meta property="og:image" content="https://dokmenkaan-lab.github.io/galaxy-buds-control/icon-light.png">
@@ -36,7 +36,7 @@
 
       <nav class="site-nav" aria-label="Ana menü">
         <a href="#models" data-i18n="navModels">Modeller</a>
-        <a href="#install" data-i18n="navInstall">Kurulum</a>
+        <a href="#install" data-i18n="navInstall">İndir</a>
         <a href="#matrix" data-i18n="navMatrix">Uyumluluk</a>
         <a href="#protocol" data-i18n="navProtocol">Protokol</a>
         <a href="https://github.com/dokmenkaan-lab/galaxy-buds-control" target="_blank" rel="noopener">GitHub</a>
@@ -69,28 +69,31 @@
     <section id="top" class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow" data-i18n="heroEyebrow">iOS 17+ · Swift 6 · CoreBluetooth BLE · Açık Kaynak</p>
-          <h1 data-i18n="heroTitle">Galaxy Buds.<br>iPhone için.</h1>
+          <p class="eyebrow" data-i18n="heroEyebrow">iOS · macOS · Windows · RFCOMM &amp; BLE · Açık Kaynak</p>
+          <h1 data-i18n="heroTitle">Galaxy Buds.<br>iPhone, Mac ve Windows için.</h1>
           <p class="lead" data-i18n="heroLead">
-            Samsung Galaxy Buds 2, 3, 4, FE ve tüm Pro sürümleri için saf Beyaz ve saf Siyah yerel iOS denetleyici.
+            Samsung Galaxy Buds 2, 3, 4, FE, Core ve tüm Pro sürümleri için saf Beyaz ve saf Siyah yerel iOS, macOS ve Windows denetleyici.
             Kutusuz, reklamsız, tamamen ücretsiz.
           </p>
 
           <div class="hero-actions">
             <a class="btn-primary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl.ipa" data-i18n="downloadIpa">
-              IPA İndir (v2.2)
+              iOS IPA (v2.2)
             </a>
-            <a class="btn-secondary" href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json" data-i18n="addAltstore">
-              AltStore'a Ekle
+            <a class="btn-secondary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl-macOS.dmg" data-i18n="downloadMac">
+              macOS DMG
+            </a>
+            <a class="btn-secondary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl-Windows-x64.exe" data-i18n="downloadWin">
+              Windows EXE
             </a>
           </div>
 
           <div class="inline-links">
+            <a href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">AltStore</a>
+            <span class="sep" aria-hidden="true">·</span>
             <a href="https://intradeus.github.io/http-protocol-redirector?r=sidestore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">SideStore</a>
             <span class="sep" aria-hidden="true">·</span>
             <a href="https://intradeus.github.io/http-protocol-redirector?r=feather://source/https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">Feather</a>
-            <span class="sep" aria-hidden="true">·</span>
-            <a href="https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json" target="_blank" rel="noopener">JSON</a>
             <span class="sep" aria-hidden="true">·</span>
             <a href="https://github.com/dokmenkaan-lab/galaxy-buds-control" target="_blank" rel="noopener" data-i18n="sourceCode">Kaynak Kodu</a>
           </div>
@@ -241,8 +244,8 @@
     <section id="install" class="section">
       <div class="container">
         <div class="section-head">
-          <p class="section-label" data-i18n="installLabel">ÜCRETSİZ KURULUM</p>
-          <h2 data-i18n="installTitle">AltStore, SideStore, Feather veya doğrudan IPA.</h2>
+          <p class="section-label" data-i18n="installLabel">ÜCRETSİZ İNDİRME &amp; KURULUM</p>
+          <h2 data-i18n="installTitle">iOS (IPA / AltStore), macOS (DMG) ve Windows (EXE).</h2>
         </div>
 
         <!-- Copyable AltStore Source Row (No Box — Hairline Only) -->
@@ -271,28 +274,30 @@
           <li class="step-row">
             <span class="step-num mono">01</span>
             <div>
-              <h3 data-i18n="step1Title">Kaynağı ekleyin veya IPA indirin</h3>
-              <p data-i18n="step1Body">AltStore, SideStore veya Feather uygulamasında Sources → + ekranına yukarıdaki adresi yapıştırın ya da v2.2 imzasız .ipa dosyasını doğrudan indirip yükleyin.</p>
+              <h3 data-i18n="step1Title">iPhone · AltStore, SideStore, Feather veya IPA</h3>
+              <p data-i18n="step1Body">AltStore, SideStore veya Feather'da Sources → + ekranına yukarıdaki adresi yapıştırın ya da v2.2 imzasız .ipa dosyasını doğrudan indirip yükleyin.</p>
             </div>
           </li>
           <li class="step-row">
             <span class="step-num mono">02</span>
             <div>
-              <h3 data-i18n="step2Title">iPhone Bluetooth ayarlarından eşleyin</h3>
-              <p data-i18n="step2Body">Ses aktarımı (A2DP) için kulaklığınızı bir kez iOS Ayarlar → Bluetooth üzerinden eşleştirin.</p>
+              <h3 data-i18n="step2Title">macOS · Evrensel DMG (Apple Silicon &amp; Intel)</h3>
+              <p data-i18n="step2Body">GalaxyBudsControl-macOS.dmg dosyasını indirip Uygulamalar klasörüne sürükleyin. IOBluetooth RFCOMM/SPP ve CoreBluetooth BLE ile 10 modelin tamamında canlı çift yönlü senkronizasyon ve Menü Çubuğu kontrolü sunar.</p>
             </div>
           </li>
           <li class="step-row">
             <span class="step-num mono">03</span>
             <div>
-              <h3 data-i18n="step3Title">Kapağı açın ve kontrol edin</h3>
-              <p data-i18n="step3Body">Galaxy Buds Control kulaklığınızı otomatik olarak algılar, modeli tanır ve ANC, Adaptif mod, 9-bant EQ ve canlı pil bilgilerini sunar.</p>
+              <h3 data-i18n="step3Title">Windows 10 / 11 · Tek Dosya Taşınabilir EXE</h3>
+              <p data-i18n="step3Body">GalaxyBudsControl-Windows-x64.exe dosyasını indirip doğrudan çalıştırın (ek kurulum gerekmez). WinRT RFCOMM/SPP + BLE ile tüm 10 Galaxy Buds modelini Sistem Tepsisi'nden ve ana pencereden yönetin.</p>
             </div>
           </li>
         </ol>
 
         <div class="install-actions">
-          <a class="btn-primary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl.ipa" data-i18n="downloadIpa">IPA İndir (v2.2)</a>
+          <a class="btn-primary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl.ipa" data-i18n="downloadIpa">iOS IPA (v2.2)</a>
+          <a class="btn-primary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl-macOS.dmg" data-i18n="downloadMac">macOS DMG</a>
+          <a class="btn-primary" href="https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.2/GalaxyBudsControl-Windows-x64.exe" data-i18n="downloadWin">Windows EXE</a>
           <a class="btn-secondary" href="https://intradeus.github.io/http-protocol-redirector?r=altstore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">AltStore</a>
           <a class="btn-secondary" href="https://intradeus.github.io/http-protocol-redirector?r=sidestore://source?url=https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">SideStore</a>
           <a class="btn-secondary" href="https://intradeus.github.io/http-protocol-redirector?r=feather://source/https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json">Feather</a>

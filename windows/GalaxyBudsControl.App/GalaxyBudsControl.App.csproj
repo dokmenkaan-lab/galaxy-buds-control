@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <AssemblyName>GalaxyBudsControl</AssemblyName>
+    <RootNamespace>GalaxyBudsControl.App</RootNamespace>
+    <Version>2.2.0</Version>
+    <Product>Galaxy Buds Control</Product>
+    <Company>dokmenkaan-lab</Company>
+    <Description>Minimalist pure White and pure Black Bluetooth RFCOMM &amp; BLE controller for Samsung Galaxy Buds 2, 3, 4, FE, Core, and Pro.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GalaxyBudsControl.Core\GalaxyBudsControl.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\AppIcon.ico" />
+  </ItemGroup>
+</Project>

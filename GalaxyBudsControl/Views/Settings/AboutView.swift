@@ -43,12 +43,21 @@ public struct AboutView: View {
                     .foregroundStyle(palette.primary)
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
 
-                Text("Native iOS BLE Controller for Samsung Galaxy Buds 2, 3, 4, FE & Pro Series")
+                #if os(macOS)
+                Text("Native macOS RFCOMM & BLE Controller for Samsung Galaxy Buds 2, 3, 4, FE, Core & Pro Series")
                     .font(.system(size: 15))
                     .foregroundStyle(palette.secondary)
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
                     .padding(.top, 4)
                     .padding(.bottom, 28)
+                #else
+                Text("Native iOS BLE Controller for Samsung Galaxy Buds 2, 3, 4, FE, Core & Pro Series")
+                    .font(.system(size: 15))
+                    .foregroundStyle(palette.secondary)
+                    .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                    .padding(.top, 4)
+                    .padding(.bottom, 28)
+                #endif
 
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
                     .padding(.bottom, 24)
@@ -56,7 +65,11 @@ public struct AboutView: View {
                 MinimalSectionHeader("Application")
                 MinimalInfoRow("Version", value: appVersionString, monospacedValue: true)
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+                #if os(macOS)
+                MinimalInfoRow("Bluetooth Stack", value: "IOBluetooth RFCOMM + CoreBluetooth BLE")
+                #else
                 MinimalInfoRow("Bluetooth Stack", value: "Public CoreBluetooth (BLE)")
+                #endif
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
                 MinimalInfoRow("License", value: "MIT Open Source")
 
@@ -74,9 +87,23 @@ public struct AboutView: View {
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
                     .padding(.vertical, 28)
 
+                #if os(macOS)
+                MinimalSectionHeader("macOS Bluetooth Protocol Notes")
+                #else
                 MinimalSectionHeader("iOS BLE Protocol Notes")
+                #endif
 
                 VStack(alignment: .leading, spacing: 14) {
+                    #if os(macOS)
+                    protocolNote(
+                        title: "Full Bidirectional RFCOMM/SPP (All 10 Models)",
+                        detail: "On macOS, Galaxy Buds Control connects directly over IOBluetooth RFCOMM/SPP (2E73A4AD & 00001101) for full live 0x60/0x61 state sync and controls across Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds Core, Buds3, Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro."
+                    )
+                    protocolNote(
+                        title: "CoreBluetooth BLE Fallback & Broadcast Battery",
+                        detail: "When a paired Classic RFCOMM socket is unavailable or earbuds use LE Audio, the app automatically falls back to Samsung's BLE GATT service (A7A473E9) and harvests live Left/Right/Case battery from 0x0075 advertisements."
+                    )
+                    #else
                     protocolNote(
                         title: "Direct BLE Controls (Supported)",
                         detail: "ANC, Ambient Sound, Adaptive Mode (Buds3 Pro / Buds4 Pro), ANC Strength, Voice & Siren Detect, Adaptive Volume, 6-preset + 9-band Custom Equalizer, Touch/Pinch Controls, Blade Lights, Find My Earbuds, and Reset are dispatched directly via Samsung's BLE GATT pipe (A7A473E9 / A7A48311) using FD…DD CRC-16/XMODEM frames."
@@ -87,11 +114,12 @@ public struct AboutView: View {
                     )
                     protocolNote(
                         title: "Inbound Settings Readback (Platform Limit)",
-                        detail: "Samsung Galaxy Buds firmware emits live setting state packets (0x60/0x61) over Bluetooth Classic RFCOMM/SPP, which iOS restricts to MFi accessories. The app subscribes to notify characteristic A7A48322 for forward compatibility and caches your last applied settings locally."
+                        detail: "Samsung Galaxy Buds firmware emits live setting state packets (0x60/0x61) over Bluetooth Classic RFCOMM/SPP, which iOS restricts to MFi accessories. The app caches your last applied settings locally."
                     )
+                    #endif
                     protocolNote(
                         title: "Audio Pairing & Firmware Updates",
-                        detail: "A2DP audio pairing must be completed in iOS Settings -> Bluetooth. Over-the-air firmware flashing (FOTA) and Samsung Seamless Codec (SSC) are intentionally excluded due to proprietary SPP pipelines."
+                        detail: "A2DP audio pairing must be completed in System Bluetooth Settings. Over-the-air firmware flashing (FOTA) and Samsung Seamless Codec (SSC) are intentionally excluded."
                     )
                 }
                 .padding(.horizontal, LayoutMetrics.horizontalPadding)
@@ -109,7 +137,9 @@ public struct AboutView: View {
         }
         .scrollIndicators(.hidden)
         .background(palette.background.ignoresSafeArea())
+        #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
+        #endif
     }
 
     private func protocolNote(title: String, detail: String) -> some View {
@@ -125,8 +155,8 @@ public struct AboutView: View {
     }
 
     private var appVersionString: String {
-        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2"
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.2"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "4"
         return "\(short) (\(build))"
     }
 }
