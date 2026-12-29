@@ -246,7 +246,8 @@ final class BudsSessionViewModelTests: XCTestCase {
         XCTAssertEqual(vm.activeCandidateDevice?.id, pairedID)
         XCTAssertEqual(vm.activeCandidateDevice?.isConnectable, true)
 
-        // 3. Generic nearby BLE device is ignored until Show All Nearby Devices is toggled on
+        // 3. Generic nearby BLE device is hidden from visibleDiscoveredDevices while a connectable Samsung bud is present,
+        //    and revealed when Show All Nearby Devices is toggled on
         let genericDevice = DiscoveredBudsDevice(
             id: genericID,
             name: "Custom Renamed Audio",
@@ -257,17 +258,13 @@ final class BudsSessionViewModelTests: XCTestCase {
         )
         bluetooth.emit(.discoveredDeviceUpdated(genericDevice))
         try await Task.sleep(for: .milliseconds(60))
-        XCTAssertEqual(vm.discoveredDevices.count, 1)
+        XCTAssertEqual(vm.visibleDiscoveredDevices.count, 1)
 
         vm.setShowAllNearbyDevices(true)
-        XCTAssertTrue(bluetooth.includeAllNearbyDevices)
-        bluetooth.emit(.discoveredDeviceUpdated(genericDevice))
-        try await Task.sleep(for: .milliseconds(60))
-        XCTAssertEqual(vm.discoveredDevices.count, 2)
+        XCTAssertEqual(vm.visibleDiscoveredDevices.count, 2)
 
         vm.setShowAllNearbyDevices(false)
-        XCTAssertFalse(bluetooth.includeAllNearbyDevices)
-        XCTAssertEqual(vm.discoveredDevices.count, 1)
+        XCTAssertEqual(vm.visibleDiscoveredDevices.count, 1)
 
         vm.stop()
     }

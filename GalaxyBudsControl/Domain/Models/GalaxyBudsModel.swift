@@ -23,6 +23,7 @@ public enum GalaxyBudsModel: String, CaseIterable, Codable, Sendable, Identifiab
     case buds2 = "SM-R177"
     case buds2Pro = "SM-R510"
     case budsFE = "SM-R400N"
+    case budsCore = "SM-R410"
     case buds3 = "SM-R530"
     case buds3Pro = "SM-R630"
     case buds3FE = "SM-R420"
@@ -41,6 +42,7 @@ public enum GalaxyBudsModel: String, CaseIterable, Codable, Sendable, Identifiab
         case .buds2: return "Galaxy Buds2"
         case .buds2Pro: return "Galaxy Buds2 Pro"
         case .budsFE: return "Galaxy Buds FE"
+        case .budsCore: return "Galaxy Buds Core"
         case .buds3: return "Galaxy Buds3"
         case .buds3Pro: return "Galaxy Buds3 Pro"
         case .buds3FE: return "Galaxy Buds3 FE"
@@ -56,6 +58,7 @@ public enum GalaxyBudsModel: String, CaseIterable, Codable, Sendable, Identifiab
         case .buds2: return "Buds2"
         case .buds2Pro: return "Buds2 Pro"
         case .budsFE: return "Buds FE"
+        case .budsCore: return "Buds Core"
         case .buds3: return "Buds3"
         case .buds3Pro: return "Buds3 Pro"
         case .buds3FE: return "Buds3 FE"
@@ -66,7 +69,7 @@ public enum GalaxyBudsModel: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var formFactor: BudsFormFactor {
         switch self {
-        case .budsPro, .buds2, .buds2Pro, .budsFE:
+        case .budsPro, .buds2, .buds2Pro, .budsFE, .budsCore:
             return .pebble
         case .buds3, .buds3Pro, .buds3FE, .buds4, .buds4Pro:
             return .bladeStem
@@ -136,7 +139,7 @@ public enum GalaxyBudsModel: String, CaseIterable, Codable, Sendable, Identifiab
                 usesBitmaskNoiseCycle: false,
                 usesSingleByteTouchLock: false
             )
-        case .budsFE:
+        case .budsFE, .budsCore:
             return BudsModelCapabilities(
                 supportsAdaptiveMode: false,
                 supportsANCStrength: false,
@@ -349,10 +352,21 @@ public enum GalaxyBudsModel: String, CaseIterable, Codable, Sendable, Identifiab
         if lower.contains("buds fe") || lower.contains("sm-r400") {
             return .budsFE
         }
+        if lower.contains("buds core") || lower.contains("sm-r410") {
+            return .budsCore
+        }
         if lower.contains("buds pro") || lower.contains("sm-r190") {
             return .budsPro
         }
         return nil
+    }
+
+    /// Broad heuristic identifying Galaxy Buds names even when localized or abbreviated.
+    public static func looksLikeBuds(_ name: String?) -> Bool {
+        guard let name, !name.isEmpty else { return false }
+        if identify(advertisedName: name) != nil { return true }
+        let lower = name.lowercased()
+        return lower.contains("galaxy buds") || lower.contains("buds") || lower.contains("sm-r")
     }
 }
 

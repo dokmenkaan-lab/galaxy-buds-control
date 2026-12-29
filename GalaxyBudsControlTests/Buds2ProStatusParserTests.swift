@@ -135,12 +135,34 @@ final class Buds2ProStatusParserTests: XCTestCase {
         XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds2 Pro"), .buds2Pro)
         XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds2"), .buds2)
         XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds FE"), .budsFE)
+        XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds Core"), .budsCore)
         XCTAssertEqual(GalaxyBudsModel.identify(advertisedName: "Galaxy Buds Pro"), .budsPro)
+        XCTAssertTrue(GalaxyBudsModel.looksLikeBuds("Kaan's Buds"))
+        XCTAssertFalse(GalaxyBudsModel.looksLikeBuds("Living Room TV"))
+
+        // Any A7A473E9 service data identifies Samsung Buds even with an unlisted regional color ID
+        let unknownColorServiceAdv = SamsungAdvertisementParser.parse(
+            manufacturerData: nil,
+            serviceData: Data([0x01, 0x99]),
+            advertisedName: nil
+        )
+        XCTAssertEqual(unknownColorServiceAdv?.isSamsungBuds, true)
+        XCTAssertEqual(unknownColorServiceAdv?.modelColorID, 0x0199)
+
+        // Microsoft Swift Pair beacon hint for renamed buds in pairing mode
+        let swiftPairAdv = SamsungAdvertisementParser.parse(
+            manufacturerData: Data([0x06, 0x00, 0x03, 0x00, 0x80]),
+            serviceData: nil,
+            advertisedName: "Renamed Earbuds"
+        )
+        XCTAssertEqual(swiftPairAdv?.hasSwiftPairHint, true)
+        XCTAssertEqual(swiftPairAdv?.isSamsungBuds, false)
 
         // DIS model number detection
         XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R640"), .buds4Pro)
         XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R540"), .buds4)
         XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R630"), .buds3Pro)
+        XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R410"), .budsCore)
         XCTAssertEqual(GalaxyBudsModel.identify(modelNumber: "SM-R190"), .budsPro)
     }
 

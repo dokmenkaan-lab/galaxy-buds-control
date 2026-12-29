@@ -87,13 +87,35 @@ public final class BudsSessionViewModel {
         return settingsStore.lastConnectedDeviceName ?? activeModel.displayName
     }
 
+    /// Samsung Galaxy Buds discovered nearby or paired with iOS.
+    public var samsungDiscoveredDevices: [DiscoveredBudsDevice] {
+        discoveredDevices.filter { $0.isConfirmedSamsung }
+    }
+
+    /// Other connectable nearby/paired BLE devices (for selecting renamed earbuds).
+    public var otherNearbyDevices: [DiscoveredBudsDevice] {
+        discoveredDevices.filter { !$0.isConfirmedSamsung && $0.isConnectable }
+    }
+
+    /// Devices displayed in the connection sheet picker:
+    /// Shows Samsung buds first, and automatically includes nearby connectable BLE devices
+    /// whenever the user toggles "Show All" OR no connectable Samsung peripheral is detected yet.
+    public var visibleDiscoveredDevices: [DiscoveredBudsDevice] {
+        let hasConnectableSamsung = samsungDiscoveredDevices.contains { $0.isConnectable }
+        if showAllNearbyDevices || !hasConnectableSamsung {
+            return discoveredDevices
+        }
+        return samsungDiscoveredDevices
+    }
+
     /// Primary discovered Galaxy Buds device highlighted in the connection bottom sheet.
     public var activeCandidateDevice: DiscoveredBudsDevice? {
+        let pool = visibleDiscoveredDevices
         if let selectedDiscoveryID,
-           let match = discoveredDevices.first(where: { $0.id == selectedDiscoveryID }) {
+           let match = pool.first(where: { $0.id == selectedDiscoveryID }) {
             return match
         }
-        return discoveredDevices.first
+        return pool.first
     }
 
     /// Indicates whether live BLE controls can currently be dispatched over `A7A473E9`.
@@ -181,12 +203,12 @@ public final class BudsSessionViewModel {
     public func setShowAllNearbyDevices(_ enabled: Bool) {
         haptics.trigger(.selection)
         showAllNearbyDevices = enabled
-        bluetoothService.includeAllNearbyDevices = enabled
+        bluetoothService.includeAllNearbyDevices = true
         if !enabled {
-            discoveredDevices.removeAll { !$0.isConfirmedSamsung }
+            let pool = visibleDiscoveredDevices
             if let selectedID = selectedDiscoveryID,
-               !discoveredDevices.contains(where: { $0.id == selectedID }) {
-                selectedDiscoveryID = discoveredDevices.first?.id
+               !pool.contains(where: { $0.id == selectedID }) {
+                selectedDiscoveryID = pool.first?.id
             }
         } else if !isConnected {
             bluetoothService.startScanning()
@@ -221,7 +243,7 @@ public final class BudsSessionViewModel {
     public func dismissConnectionSheet(userCancelled: Bool) {
         isConnectionSheetPresented = false
         if userCancelled {
-            sheetDismissCooldownUntil = Date().addingTimeInterval(45)
+            sheetDismissCooldownUntil = Date().addingTimeInterval(30)
             if connectionState == .connecting || connectionState == .discoveringServices || connectionState == .reconnecting {
                 bluetoothService.disconnect()
             }
@@ -673,10 +695,6 @@ public final class BudsSessionViewModel {
     }
 
     private func handleDiscoveredDevice(_ device: DiscoveredBudsDevice) {
-        if !showAllNearbyDevices && !device.isConfirmedSamsung {
-            return
-        }
-
         // Remove stale broadcast-only placeholders once a real connectable Samsung peripheral is discovered.
         if device.isConnectable && device.isConfirmedSamsung {
             discoveredDevices.removeAll { !$0.isConnectable }
@@ -686,14 +704,17 @@ public final class BudsSessionViewModel {
             discoveredDevices[index] = device
         } else {
             discoveredDevices.append(device)
+            if discoveredDevices.count > 40 {
+                discoveredDevices.removeLast(discoveredDevices.count - 40)
+            }
         }
 
         discoveredDevices.sort { lhs, rhs in
-            if lhs.isConnectable != rhs.isConnectable {
-                return lhs.isConnectable
-            }
             if lhs.isConfirmedSamsung != rhs.isConfirmedSamsung {
                 return lhs.isConfirmedSamsung
+            }
+            if lhs.isConnectable != rhs.isConnectable {
+                return lhs.isConnectable
             }
             if lhs.isSystemConnected != rhs.isSystemConnected {
                 return lhs.isSystemConnected
@@ -702,9 +723,10 @@ public final class BudsSessionViewModel {
         }
 
         // Always upgrade selection away from nil or a removed/non-connectable placeholder when a real device is found.
-        let currentSelection = selectedDiscoveryID.flatMap { id in discoveredDevices.first(where: { $0.id == id }) }
-        if currentSelection == nil || (currentSelection?.isConnectable == false && discoveredDevices.first?.isConnectable == true) {
-            selectedDiscoveryID = discoveredDevices.first?.id
+        let pool = visibleDiscoveredDevices
+        let currentSelection = selectedDiscoveryID.flatMap { id in pool.first(where: { $0.id == id }) }
+        if currentSelection == nil || (currentSelection?.isConnectable == false && pool.first?.isConnectable == true) {
+            selectedDiscoveryID = pool.first?.id
         }
 
         if !isConnected, let advBattery = device.advertisedBattery, device.id == activeCandidateDevice?.id {

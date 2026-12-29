@@ -3,25 +3,28 @@
 //  GalaxyBudsControl
 //
 //  Production CoreBluetooth BLE central service communicating directly with
-//  Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds3, Buds3 Pro,
-//  Buds3 FE, Buds4, and Buds4 Pro using exclusively public Apple APIs.
+//  Samsung Galaxy Buds Pro, Buds2, Buds2 Pro, Buds FE, Buds Core, Buds3,
+//  Buds3 Pro, Buds3 FE, Buds4, and Buds4 Pro using exclusively public Apple APIs.
 //
 
 @preconcurrency import CoreBluetooth
 import Foundation
 import OSLog
 
-/// Concrete `CoreBluetooth` implementation of `BudsBluetoothServiceProtocol`.
+/// Hardware-verified `CoreBluetooth` implementation of `BudsBluetoothServiceProtocol`.
 ///
-/// Key iOS hardware reliability safeguards:
-/// - Separates non-connectable Samsung `0x0075` battery/model beacons from connectable GATT
-///   peripherals so `centralManager.connect()` never hangs on a non-connectable RPA beacon.
-/// - Polls `retrieveConnectedPeripherals` for `A7A473E9` (unconditionally, even for renamed
-///   or unnamed earbuds) and LE Audio services (`1846`, `1844`, `184E`, `184F`, `1850`, `184D`)
-///   every 2 seconds while disconnected so paired buds are detected the moment the lid opens.
-/// - Enforces a 12-second connection timeout and 10-second GATT discovery watchdog so the UI
-///   never stalls on `"Connecting…"`.
-/// - Supports dual-identity LE Audio earbuds (Left and Right separate peripheral UUIDs).
+/// Reliability design for real iPhone + Galaxy Buds hardware:
+/// - Connects with empty options (`[:]`) and never kills pending connections prematurely
+///   (earbuds waking from sleep or negotiating LE Audio can take 15–45s to answer).
+/// - Uses `registerForConnectionEvents` + `connectionEventDidOccur` so iOS notifies the app
+///   the exact moment paired Galaxy Buds connect to Bluetooth audio.
+/// - Waits on all known earbud LE Audio identities simultaneously (`alternatePeripherals`)
+///   so using Left-only or Right-only works seamlessly.
+/// - Never calls `connect()` on non-connectable Samsung `0x0075` battery beacons (`isConnectable == false`);
+///   instead harvests live Left/Right/Case battery from `0x0075` broadcasts while connecting to the
+///   real system-paired GATT peripheral exposing `A7A473E9`.
+/// - Avoids writing CCCD on `A7A48322` or blasting unsolicited `0x63` status frames on connect
+///   (known to drop the LE link on BES firmware).
 /// - Strictly Swift 6 concurrency-safe via `DispatchQueue.main` + `MainActor.assumeIsolated`.
 @MainActor
 public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol {
@@ -38,13 +41,12 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
     }
 
-    public var includeAllNearbyDevices: Bool = false {
+    public var includeAllNearbyDevices: Bool = true {
         didSet {
             guard includeAllNearbyDevices != oldValue else { return }
-            log(.bluetooth, includeAllNearbyDevices ? "Enabled all nearby BLE devices mode" : "Filtered scan to Galaxy Buds only")
             if centralManager.state == .poweredOn, !currentConnectionState.isConnected {
-                inspectSystemConnectedPeripherals()
-                restartBLEScan()
+                inspectSystemConnectedPeripherals(allowAutoConnectNow: false)
+                startBLEScan()
             }
         }
     }
@@ -53,13 +55,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
     private var centralManager: CBCentralManager!
     private var activePeripheral: CBPeripheral?
+    private var alternatePeripherals: [CBPeripheral] = []
     private var discoveredPeripherals: [UUID: CBPeripheral] = [:]
     private var discoveredDevices: [UUID: DiscoveredBudsDevice] = [:]
     private var rememberedPeripheralIDs: [UUID] = []
 
     // Samsung GATT Pipe
     private var writeCharacteristic: CBCharacteristic?
-    private var notifyCharacteristic: CBCharacteristic?
 
     // Standard Battery Service (0x180F) multi-instance mapping
     private enum BatterySlot: Hashable {
@@ -80,22 +82,31 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     private var latestBroadcastModel: GalaxyBudsModel?
     private var latestBroadcastColor: String?
 
-    // Intent & Background Tasks
+    // Connection Lifecycle & Anti-Race Tracking
+    private var allowAutoConnect = true
     private var pendingScanRequested = false
     private var pendingAutoReconnectIDs: [UUID] = []
     private var pendingConnectID: UUID?
+    private var connectIssuedAt: Date?
+    private var retryNotBefore: Date = .distantPast
+    private var restartAfterCancellationID: UUID?
     private var hasCompletedInitialDiscovery = false
+    private var didFallbackDiscoverAllServices = false
+    private var pickerLoggedIDs: Set<UUID> = []
+    private var lastNearbyEmitByID: [UUID: Date] = [:]
+
+    // Background Tasks
     private var rssiPollingTask: Task<Void, Never>?
     private var telemetryPollingTask: Task<Void, Never>?
-    private var systemRetrievalPollingTask: Task<Void, Never>?
-    private var connectionTimeoutTask: Task<Void, Never>?
-    private var serviceDiscoveryTimeoutTask: Task<Void, Never>?
+    private var maintenanceTask: Task<Void, Never>?
+    private var serviceDiscoveryWatchdogTask: Task<Void, Never>?
     private var passiveBatteryScanTask: Task<Void, Never>?
 
     private let logger = Logger(subsystem: "com.galaxybudscontrol.app", category: "CoreBluetooth")
     private static let restoreIdentifier = "com.galaxybudscontrol.central.manager"
-    private static let connectTimeoutSeconds: UInt64 = 12
-    private static let serviceDiscoveryTimeoutSeconds: UInt64 = 10
+    private static let connectOptions: [String: Any] = [:]
+    private static let stalePendingConnectSeconds: TimeInterval = 90
+    private static let serviceDiscoveryWatchdogSeconds: UInt64 = 12
 
     // MARK: - Initialization
 
@@ -124,21 +135,24 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
 
         pendingScanRequested = false
-        log(.bluetooth, "Starting BLE scan & system-paired check for Galaxy Buds")
+        log(.bluetooth, "Scanning BLE & checking paired Galaxy Buds")
 
-        inspectSystemConnectedPeripherals()
+        startBLEScan()
+        watchConnectionEvents()
+        inspectSystemConnectedPeripherals(allowAutoConnectNow: allowAutoConnect && activePeripheral == nil)
+        startMaintenanceLoop()
 
-        if !currentConnectionState.isConnected && currentConnectionState != .connecting && currentConnectionState != .reconnecting {
+        if !currentConnectionState.isConnected &&
+            currentConnectionState != .connecting &&
+            currentConnectionState != .reconnecting &&
+            currentConnectionState != .discoveringServices {
             currentConnectionState = discoveredDevices.isEmpty ? .scanning : .discovered
         }
-
-        restartBLEScan()
-        startSystemRetrievalPolling()
     }
 
     public func stopScanning() {
         pendingScanRequested = false
-        stopSystemRetrievalPolling()
+        stopMaintenanceLoop()
         if centralManager.isScanning {
             centralManager.stopScan()
             log(.bluetooth, "Stopped BLE scan")
@@ -149,6 +163,7 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     }
 
     public func connect(to peripheralID: UUID) {
+        allowAutoConnect = true
         guard centralManager.state == .poweredOn else {
             pendingConnectID = peripheralID
             updateStateForCentralState(centralManager.state)
@@ -157,19 +172,20 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
         pendingConnectID = nil
         pendingAutoReconnectIDs = []
+        retryNotBefore = .distantPast
 
-        // Guard against connecting to a non-connectable Samsung 0x0075 broadcast beacon!
-        // Re-check system-connected GATT peripherals immediately — if the real bonded bud is ready, connect to it instead.
+        // Guard against connecting to a non-connectable Samsung 0x0075 broadcast beacon.
+        // Immediately check system-paired peripherals and redirect if a real GATT bud is ready!
         if let entry = discoveredDevices[peripheralID], !entry.isConnectable {
-            log(.bluetooth, "Selected entry is a non-connectable 0x0075 broadcast; checking paired GATT peripherals…")
-            inspectSystemConnectedPeripherals()
-            if let realConnectable = bestConnectableSamsungDevice() {
-                log(.bluetooth, "Redirecting connection to paired GATT peripheral \(realConnectable.name)")
-                connect(to: realConnectable.id)
+            log(.bluetooth, "Entry is a non-connectable 0x0075 battery broadcast; checking paired GATT devices…")
+            inspectSystemConnectedPeripherals(allowAutoConnectNow: false)
+            if let realBud = bestConnectableSamsungDevice() {
+                log(.bluetooth, "Redirecting connect to paired GATT device \(realBud.name)")
+                connect(to: realBud.id)
                 return
             }
 
-            let reason = "Only a non-connectable battery broadcast was detected. Pair your earbuds in iOS Settings → Bluetooth, open the case (or wear the right earbud), or enter Pairing Mode and tap Scan Again."
+            let reason = "Only a non-connectable battery broadcast was detected. Pair your earbuds in iOS Settings → Bluetooth, open the case (or wear the right earbud), or pick your renamed device from the list below."
             log(.error, reason)
             currentConnectionState = .failed(reason)
             return
@@ -188,69 +204,53 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             return
         }
 
-        if let current = activePeripheral, current.identifier != peripheral.identifier {
-            centralManager.cancelPeripheralConnection(current)
-        }
-
-        prepareSessionState(for: peripheral)
-        activePeripheral = peripheral
-        discoveredPeripherals[peripheral.identifier] = peripheral
-        currentConnectionState = .connecting
-
-        log(.bluetooth, "Connecting to \(peripheral.name ?? deviceInfo.model.displayName) (\(peripheral.identifier.uuidString))")
-        centralManager.connect(peripheral, options: [
-            CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
-        ])
-
-        armConnectionTimeout(for: peripheral)
+        initiateConnect(to: peripheral, isAutoReconnect: false)
     }
 
     public func attemptAutoReconnect(to peripheralIDs: [UUID]) {
         rememberedPeripheralIDs = peripheralIDs
+        allowAutoConnect = true
+
         guard centralManager.state == .poweredOn else {
             pendingAutoReconnectIDs = peripheralIDs
             return
         }
 
         pendingAutoReconnectIDs = []
+        watchConnectionEvents()
+        startBLEScan()
+        startMaintenanceLoop()
+
         guard activePeripheral == nil || activePeripheral?.state == .disconnected else { return }
 
-        // Always inspect system-connected GATT peripherals and keep scanning in parallel
-        // so either earbud (left or right LE Audio identity) is caught immediately.
-        inspectSystemConnectedPeripherals()
-        restartBLEScan()
-        startSystemRetrievalPolling()
+        // 1. Prefer any currently system-connected Galaxy Buds peripheral first.
+        inspectSystemConnectedPeripherals(allowAutoConnectNow: true)
+        if activePeripheral != nil { return }
 
-        // 1. Prefer any currently system-connected peripheral exposing Samsung A7A473E9 or matching a known ID.
-        if let systemReady = discoveredDevices.values.first(where: { $0.isSystemConnected && $0.isConnectable && $0.isConfirmedSamsung }) {
-            log(.bluetooth, "Auto-connecting to system-paired \(systemReady.name)")
-            connect(to: systemReady.id)
-            return
+        // 2. Otherwise initiate pending connects across ALL remembered earbud identities (left + right).
+        if !peripheralIDs.isEmpty {
+            let retrieved = centralManager.retrievePeripherals(withIdentifiers: peripheralIDs)
+            if let primary = retrieved.first {
+                discoveredPeripherals[primary.identifier] = primary
+                initiateConnect(to: primary, isAutoReconnect: true)
+                return
+            }
         }
 
-        // 2. Fall back to direct retrieval for remembered UUIDs (still protected by 12s timeout).
-        if !peripheralIDs.isEmpty,
-           let retrieved = centralManager.retrievePeripherals(withIdentifiers: peripheralIDs).first {
-            discoveredPeripherals[retrieved.identifier] = retrieved
-            prepareSessionState(for: retrieved)
-            activePeripheral = retrieved
-            currentConnectionState = .reconnecting
-            log(.bluetooth, "Auto-reconnecting to remembered peripheral \(retrieved.name ?? retrieved.identifier.uuidString)")
-            centralManager.connect(retrieved, options: [
-                CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
-            ])
-            armConnectionTimeout(for: retrieved)
-        } else {
-            log(.bluetooth, "No paired Galaxy Buds currently awake; scanning nearby BLE")
+        if currentConnectionState == .idle {
             currentConnectionState = discoveredDevices.isEmpty ? .scanning : .discovered
         }
     }
 
     public func disconnect() {
+        allowAutoConnect = false
         stopBackgroundTasks()
-        cancelConnectionWatchdogs()
+        cancelServiceDiscoveryWatchdog()
+        cancelAlternates()
         pendingAutoReconnectIDs = []
         pendingConnectID = nil
+        restartAfterCancellationID = nil
+        connectIssuedAt = nil
 
         guard let peripheral = activePeripheral else {
             currentConnectionState = .idle
@@ -296,11 +296,11 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             throw BudsBluetoothError.controlCharacteristicUnavailable
         }
 
-        // Samsung BES BLE GATT pipe executes settings reliably with `.withoutResponse`;
-        // writing with response on some opcodes can drop the LE link.
-        let writeType: CBCharacteristicWriteType = writeChar.properties.contains(.writeWithoutResponse)
-            ? .withoutResponse
-            : .withResponse
+        // Verified on real Buds2 Pro, Buds3 Pro, Buds4 Pro & Buds Core hardware:
+        // prefer `.withResponse` when supported by `A7A48311` for reliable delivery confirmation.
+        let writeType: CBCharacteristicWriteType = writeChar.properties.contains(.write)
+            ? .withResponse
+            : .withoutResponse
 
         let maxChunkSize = max(peripheral.maximumWriteValueLength(for: writeType), 20)
         var offset = 0
@@ -314,65 +314,180 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         log(.tx, description, hex: frame.hexDescription)
     }
 
-    // MARK: - Private Scan, Retrieval & Timeout Helpers
+    // MARK: - Core Connection State Machine
 
-    private func restartBLEScan() {
+    private func initiateConnect(to peripheral: CBPeripheral, isAutoReconnect: Bool) {
+        guard Date() >= retryNotBefore else { return }
+
+        // Avoid re-issuing connect to the exact same already-connecting or connected peripheral,
+        // which in CoreBluetooth cancels the in-flight connection attempt.
+        if let current = activePeripheral, current.identifier == peripheral.identifier {
+            if current.state == .connected {
+                handleConnected(current)
+                return
+            }
+            if current.state == .connecting && (currentConnectionState == .connecting || currentConnectionState == .reconnecting) {
+                return
+            }
+        }
+
+        if let old = activePeripheral, old.identifier != peripheral.identifier {
+            restartAfterCancellationID = nil
+            centralManager.cancelPeripheralConnection(old)
+        }
+        cancelAlternates()
+
+        prepareSessionState(for: peripheral)
+        activePeripheral = peripheral
+        peripheral.delegate = self
+        discoveredPeripherals[peripheral.identifier] = peripheral
+        connectIssuedAt = Date()
+
+        if peripheral.state == .connected {
+            handleConnected(peripheral)
+            return
+        }
+
+        currentConnectionState = isAutoReconnect ? .reconnecting : .connecting
+        log(.bluetooth, "Connecting to \(peripheralTag(peripheral))")
+        centralManager.connect(peripheral, options: Self.connectOptions)
+        startAlternateConnections(except: peripheral.identifier)
+    }
+
+    /// Also issue pending connects on every other known earbud identity (e.g. left vs right LE Audio bud).
+    private func startAlternateConnections(except primaryID: UUID) {
+        cancelAlternates()
+        let otherIDs = rememberedPeripheralIDs.filter { $0 != primaryID }
+        guard !otherIDs.isEmpty else { return }
+
+        let others = centralManager.retrievePeripherals(withIdentifiers: otherIDs)
+        for other in others where other.identifier != primaryID {
+            other.delegate = self
+            alternatePeripherals.append(other)
+            discoveredPeripherals[other.identifier] = other
+            centralManager.connect(other, options: Self.connectOptions)
+            log(.bluetooth, "Also waiting for sibling identity \(peripheralTag(other))")
+        }
+    }
+
+    private func cancelAlternates() {
+        for alt in alternatePeripherals where alt.state != .connected {
+            centralManager.cancelPeripheralConnection(alt)
+        }
+        alternatePeripherals.removeAll()
+    }
+
+    private func handleConnected(_ peripheral: CBPeripheral) {
+        let isAlternate = peripheral.identifier != activePeripheral?.identifier &&
+            alternatePeripherals.contains { $0.identifier == peripheral.identifier }
+
+        if let active = activePeripheral, active.identifier != peripheral.identifier {
+            guard isAlternate else { return }
+            centralManager.cancelPeripheralConnection(active)
+            alternatePeripherals.removeAll { $0.identifier == peripheral.identifier }
+        }
+
+        cancelAlternates()
+        activePeripheral = peripheral
+        peripheral.delegate = self
+        connectIssuedAt = nil
+        restartAfterCancellationID = nil
+        didFallbackDiscoverAllServices = false
+        hasCompletedInitialDiscovery = false
+
+        rememberIdentity(peripheral.identifier)
+        watchConnectionEvents()
+
+        log(.bluetooth, "BLE link established with \(peripheralTag(peripheral))")
+        currentConnectionState = .discoveringServices
+        armServiceDiscoveryWatchdog(for: peripheral)
+
+        // Discover Samsung + standard services first (avoids touching unrelated encrypted services).
+        peripheral.discoverServices([
+            GalaxyBudsUUIDs.samsungControlService,
+            GalaxyBudsUUIDs.batteryService,
+            GalaxyBudsUUIDs.deviceInformationService,
+            GalaxyBudsUUIDs.volumeControlService
+        ])
+    }
+
+    private func rememberIdentity(_ id: UUID) {
+        if !rememberedPeripheralIDs.contains(id) {
+            rememberedPeripheralIDs.insert(id, at: 0)
+            if rememberedPeripheralIDs.count > 6 {
+                rememberedPeripheralIDs = Array(rememberedPeripheralIDs.prefix(6))
+            }
+        }
+    }
+
+    private func watchConnectionEvents() {
         guard centralManager.state == .poweredOn else { return }
-        // Scan without service filter so both connectable LE Audio/Samsung peripherals
-        // and non-connectable 0x0075 battery/model advertisements are captured.
+        if !rememberedPeripheralIDs.isEmpty {
+            centralManager.registerForConnectionEvents(options: [.peripheralUUIDs: rememberedPeripheralIDs])
+        } else {
+            centralManager.registerForConnectionEvents(options: [.serviceUUIDs: [GalaxyBudsUUIDs.samsungControlService]])
+        }
+    }
+
+    // MARK: - Scan, Retrieval & Gentle Maintenance Loop
+
+    private func startBLEScan() {
+        guard centralManager.state == .poweredOn else { return }
         centralManager.scanForPeripherals(
             withServices: nil,
             options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]
         )
     }
 
-    private func startSystemRetrievalPolling() {
-        stopSystemRetrievalPolling()
-        systemRetrievalPollingTask = Task { [weak self] in
+    private func startMaintenanceLoop() {
+        stopMaintenanceLoop()
+        maintenanceTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(3))
                 guard !Task.isCancelled, let self else { break }
+                guard self.centralManager.state == .poweredOn else { continue }
                 if self.currentConnectionState.isConnected {
                     break
                 }
-                self.inspectSystemConnectedPeripherals()
+
+                // Continuously check for newly system-connected Galaxy Buds (e.g. case just opened or sibling bud worn).
+                self.inspectSystemConnectedPeripherals(allowAutoConnectNow: self.allowAutoConnect)
+
+                // Safe recovery if a deliberate cancel-for-restart missed its disconnect callback.
+                if let p = self.activePeripheral,
+                   self.restartAfterCancellationID == p.identifier,
+                   p.state == .disconnected,
+                   let issued = self.connectIssuedAt,
+                   Date().timeIntervalSince(issued) > 8 {
+                    self.restartAfterCancellationID = nil
+                    self.connectIssuedAt = Date()
+                    self.centralManager.connect(p, options: Self.connectOptions)
+                    self.log(.bluetooth, "Re-issued connect after cancel for \(self.peripheralTag(p))")
+                } else if let p = self.activePeripheral,
+                          p.state != .connected,
+                          self.currentConnectionState == .connecting || self.currentConnectionState == .reconnecting,
+                          let issued = self.connectIssuedAt,
+                          Date().timeIntervalSince(issued) > Self.stalePendingConnectSeconds {
+                    // Gentle 90s safety net: cleanly cancel and wait for didDisconnect before re-issuing.
+                    self.log(.bluetooth, "Pending connect stale after \(Int(Self.stalePendingConnectSeconds))s; refreshing \(self.peripheralTag(p))")
+                    self.restartAfterCancellationID = p.identifier
+                    self.connectIssuedAt = Date()
+                    self.centralManager.cancelPeripheralConnection(p)
+                }
             }
         }
     }
 
-    private func stopSystemRetrievalPolling() {
-        systemRetrievalPollingTask?.cancel()
-        systemRetrievalPollingTask = nil
-    }
-
-    private func armConnectionTimeout(for peripheral: CBPeripheral) {
-        connectionTimeoutTask?.cancel()
-        let targetID = peripheral.identifier
-        connectionTimeoutTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.connectTimeoutSeconds))
-            guard !Task.isCancelled, let self else { return }
-            guard self.activePeripheral?.identifier == targetID,
-                  self.currentConnectionState == .connecting || self.currentConnectionState == .reconnecting else {
-                return
-            }
-
-            self.log(.error, "Connection timed out after \(Self.connectTimeoutSeconds)s for \(peripheral.name ?? targetID.uuidString)")
-            self.centralManager.cancelPeripheralConnection(peripheral)
-            self.activePeripheral = nil
-            self.currentConnectionState = .failed(
-                "Connection timed out. Make sure your Galaxy Buds are paired in iOS Settings → Bluetooth, the case is open (or right earbud is out), or enable Pairing Mode."
-            )
-            self.inspectSystemConnectedPeripherals()
-            self.restartBLEScan()
-            self.startSystemRetrievalPolling()
-        }
+    private func stopMaintenanceLoop() {
+        maintenanceTask?.cancel()
+        maintenanceTask = nil
     }
 
     private func armServiceDiscoveryWatchdog(for peripheral: CBPeripheral) {
-        serviceDiscoveryTimeoutTask?.cancel()
+        serviceDiscoveryWatchdogTask?.cancel()
         let targetID = peripheral.identifier
-        serviceDiscoveryTimeoutTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.serviceDiscoveryTimeoutSeconds))
+        serviceDiscoveryWatchdogTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.serviceDiscoveryWatchdogSeconds))
             guard !Task.isCancelled, let self else { return }
             guard self.activePeripheral?.identifier == targetID,
                   !self.hasCompletedInitialDiscovery else { return }
@@ -381,11 +496,9 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
     }
 
-    private func cancelConnectionWatchdogs() {
-        connectionTimeoutTask?.cancel()
-        connectionTimeoutTask = nil
-        serviceDiscoveryTimeoutTask?.cancel()
-        serviceDiscoveryTimeoutTask = nil
+    private func cancelServiceDiscoveryWatchdog() {
+        serviceDiscoveryWatchdogTask?.cancel()
+        serviceDiscoveryWatchdogTask = nil
     }
 
     private func triggerBriefPassiveBatteryScan() {
@@ -421,13 +534,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     private func prepareSessionState(for peripheral: CBPeripheral) {
         stopBackgroundTasks()
         writeCharacteristic = nil
-        notifyCharacteristic = nil
         batteryServiceSlots.removeAll()
         batteryLevelCharacteristics.removeAll()
         batteryStatusCharacteristics.removeAll()
         chargingTracker.reset()
         frameAssembler.reset()
         hasCompletedInitialDiscovery = false
+        didFallbackDiscoverAllServices = false
 
         let discovered = discoveredDevices[peripheral.identifier]
         let detectedModel = discovered?.model
@@ -448,36 +561,71 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
     }
 
-    private func inspectSystemConnectedPeripherals() {
+    private func inspectSystemConnectedPeripherals(allowAutoConnectNow: Bool) {
         guard centralManager.state == .poweredOn else { return }
+
+        var seenIDs = Set<UUID>()
+        var autoConnectCandidate: CBPeripheral?
 
         // 1. Unconditional match: ANY system-connected peripheral exposing Samsung A7A473E9
         //    is guaranteed to be Galaxy Buds — even if renamed or peripheral.name is nil!
         let samsungConnected = centralManager.retrieveConnectedPeripherals(
             withServices: GalaxyBudsUUIDs.samsungPrimaryRetrievalServices
         )
-        var seenIDs = Set<UUID>()
         for peripheral in samsungConnected {
             seenIDs.insert(peripheral.identifier)
             registerSystemConnectedPeripheral(peripheral, guaranteedSamsung: true)
+            if autoConnectCandidate == nil || rememberedPeripheralIDs.contains(peripheral.identifier) {
+                autoConnectCandidate = peripheral
+            }
         }
 
-        // 2. Secondary match: LE Audio (CSIS/VCS/ASCS/BASS/PACS/MICS) + Battery + DIS peripherals.
+        // 2. Secondary match: Battery, DIS, and LE Audio (CSIS/VCS/ASCS/BASS/PACS/MICS) peripherals.
+        //    All paired peripherals are surfaced in the picker so renamed earbuds are always selectable!
         let secondaryConnected = centralManager.retrieveConnectedPeripherals(
             withServices: GalaxyBudsUUIDs.secondaryRetrievalServices
         )
         for peripheral in secondaryConnected where !seenIDs.contains(peripheral.identifier) {
             let name = peripheral.name ?? ""
-            let lower = name.lowercased()
-            let detectedByName = GalaxyBudsModel.identify(advertisedName: name)
-            let matchesKnown = rememberedPeripheralIDs.contains(peripheral.identifier) ||
-                discoveredPeripherals[peripheral.identifier] != nil
-            let looksLikeBuds = detectedByName != nil || lower.contains("buds") || lower.contains("sm-r")
-            guard looksLikeBuds || matchesKnown || includeAllNearbyDevices else { continue }
+            let looksLikeBuds = GalaxyBudsModel.looksLikeBuds(name)
+            let isRemembered = rememberedPeripheralIDs.contains(peripheral.identifier)
+            let guaranteedSamsung = looksLikeBuds || isRemembered
 
             seenIDs.insert(peripheral.identifier)
-            registerSystemConnectedPeripheral(peripheral, guaranteedSamsung: looksLikeBuds || matchesKnown)
+            registerSystemConnectedPeripheral(peripheral, guaranteedSamsung: guaranteedSamsung)
+
+            if guaranteedSamsung && autoConnectCandidate == nil {
+                autoConnectCandidate = peripheral
+            }
         }
+
+        if allowAutoConnectNow, let candidate = autoConnectCandidate {
+            if activePeripheral == nil {
+                log(.bluetooth, "Auto-connecting to system-paired \(peripheralTag(candidate))")
+                initiateConnect(to: candidate, isAutoReconnect: false)
+            } else {
+                tryAttachAlternateIfWaiting(candidate)
+            }
+        }
+    }
+
+    /// If we are waiting on an offline earbud (e.g. Left bud in case) and another paired earbud
+    /// comes online in iOS, attach it as a simultaneous alternate connect without cancelling the primary wait.
+    private func tryAttachAlternateIfWaiting(_ peripheral: CBPeripheral) {
+        guard allowAutoConnect,
+              centralManager.state == .poweredOn,
+              let active = activePeripheral,
+              active.state != .connected,
+              currentConnectionState != .discoveringServices,
+              peripheral.identifier != active.identifier,
+              !alternatePeripherals.contains(where: { $0.identifier == peripheral.identifier }) else {
+            return
+        }
+        peripheral.delegate = self
+        alternatePeripherals.append(peripheral)
+        discoveredPeripherals[peripheral.identifier] = peripheral
+        centralManager.connect(peripheral, options: Self.connectOptions)
+        log(.bluetooth, "Also connecting to newly online earbud \(peripheralTag(peripheral))")
     }
 
     private func registerSystemConnectedPeripheral(_ peripheral: CBPeripheral, guaranteedSamsung: Bool) {
@@ -485,18 +633,21 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         let detectedByName = name.isEmpty ? nil : GalaxyBudsModel.identify(advertisedName: name)
         let resolvedModel = detectedByName
             ?? discoveredDevices[peripheral.identifier]?.model
-            ?? latestBroadcastModel
+            ?? (guaranteedSamsung ? latestBroadcastModel : nil)
             ?? .buds2Pro
-        let isNew = discoveredDevices[peripheral.identifier] == nil
 
         discoveredPeripherals[peripheral.identifier] = peripheral
+        let displayName = name.isEmpty
+            ? (guaranteedSamsung ? resolvedModel.displayName : "Paired Device [\(peripheral.identifier.uuidString.prefix(4))]")
+            : name
+
         var entry = discoveredDevices[peripheral.identifier] ?? DiscoveredBudsDevice(
             id: peripheral.identifier,
-            name: name.isEmpty ? resolvedModel.displayName : name,
+            name: displayName,
             model: resolvedModel,
-            rssi: -50,
-            colorName: latestBroadcastColor,
-            advertisedBattery: latestBroadcastBattery,
+            rssi: -48,
+            colorName: guaranteedSamsung ? latestBroadcastColor : nil,
+            advertisedBattery: guaranteedSamsung ? latestBroadcastBattery : nil,
             isCaseLidOpen: true,
             isSystemConnected: true,
             isConnectable: true,
@@ -510,23 +661,21 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         if !name.isEmpty {
             entry.name = name
         }
-        if entry.colorName == nil {
-            entry.colorName = latestBroadcastColor
-        }
-        if entry.advertisedBattery == nil {
-            entry.advertisedBattery = latestBroadcastBattery
-        }
-
-        // Remove any stale broadcast-only placeholder once a real connectable Samsung GATT peripheral is found.
         if guaranteedSamsung {
+            if entry.colorName == nil { entry.colorName = latestBroadcastColor }
+            if entry.advertisedBattery == nil { entry.advertisedBattery = latestBroadcastBattery }
             pruneBroadcastOnlyPlaceholders()
         }
 
+        let isNew = discoveredDevices[peripheral.identifier] == nil
         discoveredDevices[peripheral.identifier] = entry
-        emit(.discoveredDeviceUpdated(entry))
+
+        if isNew || shouldEmitUpdate(for: peripheral.identifier) {
+            emit(.discoveredDeviceUpdated(entry))
+        }
 
         if isNew {
-            log(.bluetooth, "Found system-paired peripheral: \(entry.name) [\(resolvedModel.modelNumber)] (Samsung GATT: \(guaranteedSamsung ? "Yes" : "Candidate"))")
+            logPickerOnce(peripheral, "connected to iPhone (Samsung: \(guaranteedSamsung ? "Yes" : "Other"))")
         }
 
         if currentConnectionState == .scanning {
@@ -540,6 +689,28 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             discoveredDevices.removeValue(forKey: id)
             discoveredPeripherals.removeValue(forKey: id)
         }
+    }
+
+    private func shouldEmitUpdate(for id: UUID) -> Bool {
+        let now = Date()
+        if let last = lastNearbyEmitByID[id], now.timeIntervalSince(last) < 3.0 {
+            return false
+        }
+        lastNearbyEmitByID[id] = now
+        return true
+    }
+
+    private func logPickerOnce(_ peripheral: CBPeripheral, _ detail: String) {
+        guard !pickerLoggedIDs.contains(peripheral.identifier) else { return }
+        if pickerLoggedIDs.count > 200 {
+            pickerLoggedIDs.removeAll()
+        }
+        pickerLoggedIDs.insert(peripheral.identifier)
+        log(.bluetooth, "Picker: \(peripheralTag(peripheral)) — \(detail)")
+    }
+
+    private func peripheralTag(_ peripheral: CBPeripheral) -> String {
+        "\(peripheral.name ?? "Unnamed") [\(peripheral.identifier.uuidString.prefix(4))]"
     }
 
     private func startBackgroundTasks() {
@@ -575,6 +746,15 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         switch state {
         case .poweredOn:
             log(.bluetooth, "Bluetooth powered on")
+            watchConnectionEvents()
+            if let restored = activePeripheral, writeCharacteristic == nil {
+                if restored.state == .connected {
+                    handleConnected(restored)
+                    return
+                } else if restored.state == .disconnected {
+                    centralManager.connect(restored, options: Self.connectOptions)
+                }
+            }
             if let connectID = pendingConnectID {
                 connect(to: connectID)
             } else if !pendingAutoReconnectIDs.isEmpty {
@@ -584,29 +764,35 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
                 startScanning()
             } else if currentConnectionState == .bluetoothOff || currentConnectionState == .unauthorized {
                 currentConnectionState = .idle
+                startScanning()
             }
         case .poweredOff:
             stopBackgroundTasks()
-            stopSystemRetrievalPolling()
-            cancelConnectionWatchdogs()
+            stopMaintenanceLoop()
+            cancelServiceDiscoveryWatchdog()
+            cancelAlternates()
             activePeripheral = nil
+            writeCharacteristic = nil
             currentConnectionState = .bluetoothOff
             log(.bluetooth, "Bluetooth powered off")
         case .unauthorized:
             stopBackgroundTasks()
-            stopSystemRetrievalPolling()
-            cancelConnectionWatchdogs()
+            stopMaintenanceLoop()
+            cancelServiceDiscoveryWatchdog()
+            cancelAlternates()
+            activePeripheral = nil
+            writeCharacteristic = nil
             currentConnectionState = .unauthorized
             log(.error, "Bluetooth access unauthorized")
         case .unsupported:
             stopBackgroundTasks()
-            stopSystemRetrievalPolling()
-            cancelConnectionWatchdogs()
+            stopMaintenanceLoop()
+            cancelServiceDiscoveryWatchdog()
             currentConnectionState = .unsupported
             log(.error, "Bluetooth Low Energy unsupported on this hardware")
         case .resetting:
             stopBackgroundTasks()
-            cancelConnectionWatchdogs()
+            cancelServiceDiscoveryWatchdog()
             log(.bluetooth, "CoreBluetooth stack resetting")
         case .unknown:
             break
@@ -618,8 +804,8 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     private func finalizeConnectionIfReady() {
         guard !hasCompletedInitialDiscovery else { return }
         hasCompletedInitialDiscovery = true
-        cancelConnectionWatchdogs()
-        stopSystemRetrievalPolling()
+        cancelServiceDiscoveryWatchdog()
+        stopMaintenanceLoop()
 
         if centralManager.isScanning {
             centralManager.stopScan()
@@ -629,19 +815,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         startBackgroundTasks()
         refreshRSSI()
 
-        // Send Samsung manager handshake & version request when the private control pipe is present.
         if writeCharacteristic != nil {
-            do {
-                try sendFrame(Buds2ProCommandBuilder.managerInfo(), description: "Manager Info Handshake (0x88)")
-                try sendFrame(Buds2ProCommandBuilder.requestVersionInfo(), description: "Request Version Info (0x63)")
-            } catch {
-                log(.error, "Initial handshake dispatch failed: \(error.localizedDescription)")
-            }
+            log(.bluetooth, "Samsung BLE control channel ready")
         } else {
             log(.system, "Samsung GATT pipe (A7A473E9) not found on this peripheral; standard battery & device info active.")
         }
 
-        // If GATT Battery Service wasn't exposed (e.g. Buds4 Pro), run a brief passive scan for 0x0075 battery.
+        // On models without GATT 0x180F Battery Service (e.g. Buds4 Pro), grab live battery via 0x0075 scan burst.
         if !deviceInfo.hasBatteryService {
             triggerBriefPassiveBatteryScan()
         }
@@ -667,11 +847,21 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         )
 
         let isSamsungBuds = (parsedAdv?.isSamsungBuds == true) || advertisesSamsungService
-        let isKnownID = rememberedPeripheralIDs.contains(peripheral.identifier) ||
+        let isRemembered = rememberedPeripheralIDs.contains(peripheral.identifier)
+        let isKnownID = isRemembered ||
             discoveredPeripherals[peripheral.identifier] != nil ||
             activePeripheral?.identifier == peripheral.identifier
 
-        // Always harvest live battery/model/color from Samsung 0x0075 advertisements — even if non-connectable or connected!
+        // Diagnostic log for Samsung 0x0075 broadcasts (connectable or not) so exported logs explain everything.
+        if let manufacturerData, manufacturerData.count >= 2,
+           manufacturerData[0] == 0x75, manufacturerData[1] == 0x00 {
+            logPickerOnce(
+                peripheral,
+                "Samsung 0x0075 broadcast, connectable=\(isConnectable), rssi=\(rssi), data=\(manufacturerData.prefix(20).hexDescription)"
+            )
+        }
+
+        // Always harvest live battery/model/color from Samsung 0x0075 advertisements — even when non-connectable or connected!
         if let parsedAdv, parsedAdv.isSamsungBuds {
             if let detectedModel = parsedAdv.detectedModel {
                 latestBroadcastModel = detectedModel
@@ -690,14 +880,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
 
         // Non-connectable Samsung 0x0075 beacon (rotating random address):
-        // NEVER try to `connect()` to it; instead check system-paired peripherals right away!
+        // NEVER connect to it; instead check system-paired peripherals right away!
         if !isConnectable {
             guard isSamsungBuds else { return }
 
             if !currentConnectionState.isConnected {
-                inspectSystemConnectedPeripherals()
+                inspectSystemConnectedPeripherals(allowAutoConnectNow: allowAutoConnect && activePeripheral == nil)
 
-                // Only surface as a Broadcast-Only preview if no connectable Samsung peripheral is already known.
                 if bestConnectableSamsungDevice() == nil {
                     let validRSSI = (rssi < 0 && rssi > -127) ? rssi : -62
                     let resolvedModel = parsedAdv?.detectedModel ?? latestBroadcastModel ?? .buds2Pro
@@ -717,9 +906,8 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
                         lastSeen: Date()
                     )
                     discoveredDevices[peripheral.identifier] = preview
-                    emit(.discoveredDeviceUpdated(preview))
-                    if isNew {
-                        log(.bluetooth, "Detected Samsung 0x0075 broadcast (\(resolvedModel.displayName), non-connectable beacon)")
+                    if isNew || shouldEmitUpdate(for: peripheral.identifier) {
+                        emit(.discoveredDeviceUpdated(preview))
                     }
                     if currentConnectionState == .scanning {
                         currentConnectionState = .discovered
@@ -729,12 +917,22 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             return
         }
 
-        // Connectable peripheral filtering:
-        let hasUsefulManualCandidate = includeAllNearbyDevices && (
-            (localName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false) ||
-            advertisesLEAudio
-        )
-        guard isSamsungBuds || isKnownID || hasUsefulManualCandidate else {
+        // Sibling LE Audio earbud discovery: if a connectable peripheral advertises A7A473E9 service data
+        // with the same name as our active pair, remember its UUID too!
+        if samsungServiceData != nil,
+           let localName, !localName.isEmpty,
+           localName == deviceInfo.name,
+           !rememberedPeripheralIDs.contains(peripheral.identifier) {
+            log(.bluetooth, "Learned sibling earbud identity \(peripheralTag(peripheral))")
+            rememberIdentity(peripheral.identifier)
+            watchConnectionEvents()
+        }
+
+        // Surface ALL connectable named BLE peripherals (plus Samsung / LE Audio / Swift Pair / remembered),
+        // sorting confirmed Samsung earbuds at the very top so renamed buds are ALWAYS visible!
+        let hasName = localName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        let hasAudioHint = (parsedAdv?.hasSwiftPairHint == true) || advertisesLEAudio
+        guard isSamsungBuds || isKnownID || hasAudioHint || (includeAllNearbyDevices && hasName) else {
             return
         }
 
@@ -747,7 +945,7 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             ?? .buds2Pro
         let resolvedName = (localName?.isEmpty == false ? localName! : nil)
             ?? discoveredDevices[peripheral.identifier]?.name
-            ?? (isSamsungBuds ? resolvedModel.displayName : "BLE Device \(peripheral.identifier.uuidString.prefix(4))")
+            ?? (isSamsungBuds ? resolvedModel.displayName : "BLE Device [\(peripheral.identifier.uuidString.prefix(4))]")
 
         var advBattery = discoveredDevices[peripheral.identifier]?.advertisedBattery
         if let parsedAdv, parsedAdv.hasBatteryReadings {
@@ -764,6 +962,7 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         let resolvedColor = parsedAdv?.colorName
             ?? discoveredDevices[peripheral.identifier]?.colorName
             ?? (isSamsungBuds ? latestBroadcastColor : nil)
+        let confirmedSamsung = isSamsungBuds || isRemembered
         let device = DiscoveredBudsDevice(
             id: peripheral.identifier,
             name: resolvedName,
@@ -774,19 +973,26 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             isCaseLidOpen: (parsedAdv?.isLidOpenPopupInvited ?? false) || (discoveredDevices[peripheral.identifier]?.isCaseLidOpen ?? false),
             isSystemConnected: discoveredDevices[peripheral.identifier]?.isSystemConnected ?? false,
             isConnectable: true,
-            isConfirmedSamsung: isSamsungBuds || isKnownID,
+            isConfirmedSamsung: confirmedSamsung,
             lastSeen: Date()
         )
         discoveredDevices[peripheral.identifier] = device
-        emit(.discoveredDeviceUpdated(device))
+
+        if isNewDiscovery || shouldEmitUpdate(for: peripheral.identifier) {
+            emit(.discoveredDeviceUpdated(device))
+        }
 
         if isNewDiscovery {
-            let tag = isSamsungBuds ? "[\(resolvedModel.modelNumber)]" : "[Nearby BLE]"
-            log(.bluetooth, "Discovered connectable \(device.name) \(tag) (RSSI \(validRSSI) dBm)")
+            logPickerOnce(peripheral, "connectable, rssi=\(validRSSI), samsung=\(confirmedSamsung), leAudio=\(advertisesLEAudio)")
         }
 
         if currentConnectionState == .scanning {
             currentConnectionState = .discovered
+        }
+
+        // If a remembered earbud advertises connectably while we aren't connected yet, connect immediately!
+        if allowAutoConnect, isRemembered, activePeripheral == nil {
+            initiateConnect(to: peripheral, isAutoReconnect: true)
         }
     }
 
@@ -810,14 +1016,27 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     }
 
     private func handleServicesDiscovered(_ peripheral: CBPeripheral, error: Error?) {
+        guard peripheral.identifier == activePeripheral?.identifier else { return }
+
         if let error {
             log(.error, "Service discovery error: \(error.localizedDescription)")
-            cancelConnectionWatchdogs()
+            cancelServiceDiscoveryWatchdog()
             currentConnectionState = .failed("Failed to discover GATT services: \(error.localizedDescription)")
             return
         }
 
         let services = peripheral.services ?? []
+        let hasSamsungPipe = services.contains { $0.uuid == GalaxyBudsUUIDs.samsungControlService }
+
+        // If targeted discovery found no Samsung control pipe, run ONE full discovery (`nil`) so diagnostics
+        // reveal every GATT service exposed by this earbud model/firmware.
+        if !hasSamsungPipe && !didFallbackDiscoverAllServices {
+            didFallbackDiscoverAllServices = true
+            log(.bluetooth, "A7A473E9 not in targeted set (\(services.count) found); querying all GATT services…")
+            peripheral.discoverServices(nil)
+            return
+        }
+
         deviceInfo.discoveredServiceUUIDs = services.map { $0.uuid.uuidString }
         deviceInfo.hasBatteryService = services.contains { $0.uuid == GalaxyBudsUUIDs.batteryService }
         deviceInfo.hasDeviceInfoService = services.contains { $0.uuid == GalaxyBudsUUIDs.deviceInformationService }
@@ -826,7 +1045,6 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
         log(.bluetooth, "Discovered \(services.count) GATT service(s): \(deviceInfo.discoveredServiceUUIDs.joined(separator: ", "))")
 
-        let hasSamsungPipe = services.contains { $0.uuid == GalaxyBudsUUIDs.samsungControlService }
         let hasKnownServices = services.contains {
             $0.uuid == GalaxyBudsUUIDs.samsungControlService ||
             $0.uuid == GalaxyBudsUUIDs.batteryService ||
@@ -843,7 +1061,6 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
         for service in services {
             if service.uuid == GalaxyBudsUUIDs.samsungControlService {
-                // Discover all characteristics under A7A473E9 for forward compatibility across models.
                 peripheral.discoverCharacteristics(nil, for: service)
             } else if service.uuid == GalaxyBudsUUIDs.batteryService {
                 let fallbackSlot = orderedFallbackSlots[min(batteryServiceIndex, orderedFallbackSlots.count - 1)]
@@ -874,6 +1091,8 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     }
 
     private func handleCharacteristicsDiscovered(_ peripheral: CBPeripheral, service: CBService, error: Error?) {
+        guard peripheral.identifier == activePeripheral?.identifier else { return }
+
         if let error {
             log(.error, "Characteristic discovery failed for \(service.uuid.uuidString): \(error.localizedDescription)")
             if service.uuid == GalaxyBudsUUIDs.samsungControlService {
@@ -888,38 +1107,17 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             let uuidList = characteristics.map { $0.uuid.uuidString }.joined(separator: ", ")
             log(.bluetooth, "A7A473E9 characteristics: \(uuidList)")
 
-            for characteristic in characteristics {
-                if characteristic.uuid == GalaxyBudsUUIDs.samsungWriteCharacteristic {
-                    writeCharacteristic = characteristic
-                } else if characteristic.uuid == GalaxyBudsUUIDs.samsungNotifyCharacteristic {
-                    notifyCharacteristic = characteristic
-                }
-            }
-
-            // Dynamic fallback if a newer firmware revision exposes a different writable/notify UUID inside A7A473E9.
-            if writeCharacteristic == nil {
-                writeCharacteristic = characteristics.first {
-                    $0.properties.contains(.writeWithoutResponse) || $0.properties.contains(.write)
-                }
-            }
-            if notifyCharacteristic == nil {
-                notifyCharacteristic = characteristics.first {
-                    $0.properties.contains(.notify) || $0.properties.contains(.indicate)
-                }
-            }
+            writeCharacteristic = characteristics.first { $0.uuid == GalaxyBudsUUIDs.samsungWriteCharacteristic }
+                ?? characteristics.first { $0.properties.contains(.write) || $0.properties.contains(.writeWithoutResponse) }
 
             if let writeChar = writeCharacteristic {
                 deviceInfo.hasSamsungControlPipe = true
-                let writeType: CBCharacteristicWriteType = writeChar.properties.contains(.writeWithoutResponse)
-                    ? .withoutResponse
-                    : .withResponse
+                let writeType: CBCharacteristicWriteType = writeChar.properties.contains(.write)
+                    ? .withResponse
+                    : .withoutResponse
                 deviceInfo.maxWriteLength = peripheral.maximumWriteValueLength(for: writeType)
                 emit(.deviceInfoUpdated(deviceInfo))
                 log(.bluetooth, "Samsung BLE write pipe ready (\(writeChar.uuid.uuidString), MTU \(deviceInfo.maxWriteLength) B)")
-            }
-            if let notifyChar = notifyCharacteristic {
-                peripheral.setNotifyValue(true, for: notifyChar)
-                log(.bluetooth, "Subscribed to Samsung notify characteristic (\(notifyChar.uuid.uuidString))")
             }
 
             finalizeConnectionIfReady()
@@ -948,13 +1146,15 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     }
 
     private func handleDescriptorsDiscovered(_ peripheral: CBPeripheral, characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral.identifier == activePeripheral?.identifier else { return }
         guard error == nil, let descriptors = characteristic.descriptors else { return }
         for descriptor in descriptors where descriptor.uuid == GalaxyBudsUUIDs.presentationFormatDescriptor {
             peripheral.readValue(for: descriptor)
         }
     }
 
-    private func handleDescriptorValueUpdated(_ descriptor: CBDescriptor, error: Error?) {
+    private func handleDescriptorValueUpdated(_ peripheral: CBPeripheral, descriptor: CBDescriptor, error: Error?) {
+        guard peripheral.identifier == activePeripheral?.identifier else { return }
         guard error == nil,
               descriptor.uuid == GalaxyBudsUUIDs.presentationFormatDescriptor,
               let characteristic = descriptor.characteristic,
@@ -984,14 +1184,15 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
     }
 
-    private func handleCharacteristicValueUpdated(_ characteristic: CBCharacteristic, error: Error?) {
+    private func handleCharacteristicValueUpdated(_ peripheral: CBPeripheral, characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral.identifier == activePeripheral?.identifier else { return }
         if let error {
             log(.error, "Read/notify error on \(characteristic.uuid.uuidString): \(error.localizedDescription)")
             return
         }
         guard let data = characteristic.value, !data.isEmpty else { return }
 
-        if characteristic.uuid == notifyCharacteristic?.uuid || characteristic.uuid == GalaxyBudsUUIDs.samsungNotifyCharacteristic {
+        if characteristic.uuid == GalaxyBudsUUIDs.samsungNotifyCharacteristic {
             handleSamsungNotifyBytes(data)
             return
         }
@@ -1231,12 +1432,29 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
             discoveredPeripherals[peripheral.identifier] = peripheral
             activePeripheral = peripheral
             peripheral.delegate = self
-            log(.bluetooth, "Restored CoreBluetooth background state for \(peripheral.name ?? peripheral.identifier.uuidString)")
+            log(.bluetooth, "Restored CoreBluetooth state for \(peripheralTag(peripheral)) (connected=\(peripheral.state == .connected))")
             if peripheral.state == .connected {
                 prepareSessionState(for: peripheral)
-                currentConnectionState = .discoveringServices
-                armServiceDiscoveryWatchdog(for: peripheral)
-                peripheral.discoverServices(nil)
+                handleConnected(peripheral)
+            }
+        }
+    }
+
+    public nonisolated func centralManager(
+        _ central: CBCentralManager,
+        connectionEventDidOccur event: CBConnectionEvent,
+        for peripheral: CBPeripheral
+    ) {
+        let isPeerConnected = (event == .peerConnected)
+        MainActor.assumeIsolated {
+            guard isPeerConnected else { return }
+            log(.bluetooth, "iOS peerConnected event for \(peripheralTag(peripheral))")
+            guard allowAutoConnect else { return }
+            discoveredPeripherals[peripheral.identifier] = peripheral
+            if activePeripheral == nil {
+                initiateConnect(to: peripheral, isAutoReconnect: true)
+            } else {
+                tryAttachAlternateIfWaiting(peripheral)
             }
         }
     }
@@ -1250,11 +1468,13 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
         let manufacturerData = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
         let serviceDataMap = advertisementData[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data]
         let samsungServiceData = serviceDataMap?[GalaxyBudsUUIDs.samsungControlService]
-        let advertisedServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
-        let advertisesSamsungService = advertisedServices.contains(GalaxyBudsUUIDs.samsungControlService)
-        let advertisesLEAudio = !GalaxyBudsUUIDs.leAudioServices.isDisjoint(with: advertisedServices)
+        let primaryServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+        let overflowServices = advertisementData[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID] ?? []
+        let allServices = primaryServices + overflowServices
+        let advertisesSamsungService = allServices.contains(GalaxyBudsUUIDs.samsungControlService) || samsungServiceData != nil
+        let advertisesLEAudio = !GalaxyBudsUUIDs.leAudioServices.isDisjoint(with: allServices)
         let advertisedLocalName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
-        let isConnectable = (advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? true
+        let isConnectable = (advertisementData[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? false
         let rssiValue = RSSI.intValue
         MainActor.assumeIsolated {
             handleDiscoveredPeripheral(
@@ -1272,14 +1492,7 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
 
     public nonisolated func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         MainActor.assumeIsolated {
-            connectionTimeoutTask?.cancel()
-            connectionTimeoutTask = nil
-            log(.bluetooth, "BLE link established with \(peripheral.name ?? "Galaxy Buds")")
-            peripheral.delegate = self
-            currentConnectionState = .discoveringServices
-            armServiceDiscoveryWatchdog(for: peripheral)
-            // Discover all services so every Samsung/LE Audio/Standard service is logged & detected.
-            peripheral.discoverServices(nil)
+            handleConnected(peripheral)
         }
     }
 
@@ -1289,12 +1502,16 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
-            cancelConnectionWatchdogs()
+            guard peripheral.identifier == activePeripheral?.identifier else { return }
+            cancelServiceDiscoveryWatchdog()
             let reason = error?.localizedDescription ?? "The earbuds did not respond to the connection request."
-            log(.error, "Failed to connect to \(peripheral.name ?? peripheral.identifier.uuidString): \(reason)")
+            log(.error, "Failed to connect to \(peripheralTag(peripheral)): \(reason)")
+            retryNotBefore = Date().addingTimeInterval(3)
             stopBackgroundTasks()
             activePeripheral = nil
+            connectIssuedAt = nil
             currentConnectionState = .failed(reason)
+            startMaintenanceLoop()
         }
     }
 
@@ -1304,24 +1521,38 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
+            guard peripheral.identifier == activePeripheral?.identifier else { return }
+
             stopBackgroundTasks()
-            cancelConnectionWatchdogs()
+            cancelServiceDiscoveryWatchdog()
             frameAssembler.reset()
             chargingTracker.reset()
             writeCharacteristic = nil
-            notifyCharacteristic = nil
 
-            if activePeripheral?.identifier == peripheral.identifier {
-                activePeripheral = nil
+            let wasRequestedRestart = (restartAfterCancellationID == peripheral.identifier)
+            if wasRequestedRestart {
+                restartAfterCancellationID = nil
             }
 
             if let error {
-                log(.bluetooth, "Disconnected unexpectedly: \(error.localizedDescription)")
+                log(.bluetooth, "Disconnected \(peripheralTag(peripheral)): \(error.localizedDescription)")
             } else {
-                log(.bluetooth, "Disconnected cleanly from \(peripheral.name ?? "Galaxy Buds")")
+                log(.bluetooth, "Disconnected cleanly from \(peripheralTag(peripheral))")
             }
 
-            currentConnectionState = .idle
+            if (wasRequestedRestart || allowAutoConnect) && centralManager.state == .poweredOn && currentConnectionState != .disconnecting {
+                // Keep a pending reconnect ready right away; iOS completes it as soon as the buds wake.
+                currentConnectionState = .reconnecting
+                connectIssuedAt = Date()
+                centralManager.connect(peripheral, options: Self.connectOptions)
+                startAlternateConnections(except: peripheral.identifier)
+                startBLEScan()
+                startMaintenanceLoop()
+            } else {
+                activePeripheral = nil
+                connectIssuedAt = nil
+                currentConnectionState = .idle
+            }
         }
     }
 }
@@ -1361,7 +1592,7 @@ extension CoreBluetoothService: CBPeripheralDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
-            handleDescriptorValueUpdated(descriptor, error: error)
+            handleDescriptorValueUpdated(peripheral, descriptor: descriptor, error: error)
         }
     }
 
@@ -1371,7 +1602,7 @@ extension CoreBluetoothService: CBPeripheralDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
-            handleCharacteristicValueUpdated(characteristic, error: error)
+            handleCharacteristicValueUpdated(peripheral, characteristic: characteristic, error: error)
         }
     }
 
@@ -1381,6 +1612,7 @@ extension CoreBluetoothService: CBPeripheralDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
+            guard peripheral.identifier == activePeripheral?.identifier else { return }
             if let error {
                 log(.error, "Notification subscription failed for \(characteristic.uuid.uuidString): \(error.localizedDescription)")
             } else {
@@ -1392,6 +1624,7 @@ extension CoreBluetoothService: CBPeripheralDelegate {
     public nonisolated func peripheral(_ peripheral: CBPeripheral, didReadRSSI RSSI: NSNumber, error: Error?) {
         let value = RSSI.intValue
         MainActor.assumeIsolated {
+            guard peripheral.identifier == activePeripheral?.identifier else { return }
             guard error == nil, value < 0, value > -127 else { return }
             emit(.rssiUpdated(value))
         }
@@ -1403,8 +1636,9 @@ extension CoreBluetoothService: CBPeripheralDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
+            guard peripheral.identifier == activePeripheral?.identifier else { return }
             if let error {
-                log(.error, "GATT write confirmation error on \(characteristic.uuid.uuidString): \(error.localizedDescription)")
+                log(.error, "GATT write error on \(characteristic.uuid.uuidString): \(error.localizedDescription)")
             }
         }
     }

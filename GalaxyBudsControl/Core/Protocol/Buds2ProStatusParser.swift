@@ -177,7 +177,7 @@ public enum Buds2ProStatusParser {
         if bytes.count >= 8 {
             let asciiCandidate = String(bytes: bytes, encoding: .utf8)?
                 .trimmingCharacters(in: .controlCharacters.union(.whitespacesAndNewlines))
-            let knownPrefixes = ["R190", "R177", "R510", "R400", "R530", "R630", "R420", "R540", "R640"]
+            let knownPrefixes = ["R190", "R177", "R510", "R400", "R410", "R530", "R630", "R420", "R540", "R640"]
             if let asciiCandidate, knownPrefixes.contains(where: { asciiCandidate.contains($0) }) {
                 return .versionInfo(leftFirmware: asciiCandidate, rightFirmware: asciiCandidate)
             }

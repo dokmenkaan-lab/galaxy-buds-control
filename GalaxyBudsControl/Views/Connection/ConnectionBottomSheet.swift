@@ -24,11 +24,11 @@ public struct ConnectionBottomSheet: View {
 
     public var body: some View {
         ZStack(alignment: .bottom) {
-            // Subtle backdrop scrim
+            // Subtle backdrop scrim (tapping outside closes sheet without killing pending connect)
             palette.scrim
                 .ignoresSafeArea()
                 .onTapGesture {
-                    dismissSheet(userCancelled: !session.isConnected)
+                    dismissSheet(userCancelled: false)
                 }
                 .transition(.opacity)
 
@@ -79,12 +79,12 @@ public struct ConnectionBottomSheet: View {
                     hasBladeLight: session.capabilities.supportsBladeLights
                 )
             )
-            .padding(.top, 10)
-            .padding(.bottom, 6)
+            .padding(.top, 8)
+            .padding(.bottom, 4)
 
             // Battery Strip (Left / Right / Case)
             batteryStrip
-                .padding(.top, 6)
+                .padding(.top, 4)
 
             // Actionable Error / Pairing Hint Banner (unboxed clean typography)
             if !session.isConnected, let notice = connectionNoticeText {
@@ -94,7 +94,7 @@ public struct ConnectionBottomSheet: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
-                    .padding(.top, 14)
+                    .padding(.top, 12)
                     .transition(.opacity)
             }
 
@@ -130,25 +130,25 @@ public struct ConnectionBottomSheet: View {
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
                 }
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
-            } else if session.discoveredDevices.count > 1 || (session.showAllNearbyDevices && !session.discoveredDevices.isEmpty) {
+            } else if !session.visibleDiscoveredDevices.isEmpty {
                 nearbySelectorList
-                    .padding(.top, 14)
+                    .padding(.top, 12)
             }
 
-            // Subtle unboxed toggle to reveal renamed or unfiltered nearby BLE devices
-            if !session.isConnected {
+            // Subtle unboxed toggle when Samsung buds are listed but user wants to pick a different/renamed device
+            if !session.isConnected && !session.otherNearbyDevices.isEmpty && session.samsungDiscoveredDevices.contains(where: { $0.isConnectable }) {
                 Button {
                     withAnimation(Motion.controlSpring) {
                         session.setShowAllNearbyDevices(!session.showAllNearbyDevices)
                     }
                 } label: {
-                    Text(session.showAllNearbyDevices ? "Show Galaxy Buds Only" : "Renamed earbuds? Show All Nearby Devices")
+                    Text(session.showAllNearbyDevices ? "Hide Other Nearby Devices" : "Show All Nearby Devices (\(session.otherNearbyDevices.count))")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(palette.secondary)
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 12)
+                .padding(.top, 8)
             }
 
             // Action Buttons (Connect / Cancel or Done / Disconnect)
@@ -216,7 +216,14 @@ public struct ConnectionBottomSheet: View {
                 .transition(.scale(scale: 0.92).combined(with: .opacity))
             } else {
                 HStack(spacing: 8) {
-                    if let candidate = session.activeCandidateDevice {
+                    if session.connectionState == .connecting || session.connectionState == .discoveringServices || session.connectionState == .reconnecting {
+                        ProgressView()
+                            .scaleEffect(0.75)
+                            .tint(palette.primary)
+                        Text(session.connectionState.statusTitle)
+                            .font(.system(size: 14, weight: .regular))
+                            .foregroundStyle(palette.secondary)
+                    } else if let candidate = session.activeCandidateDevice {
                         SignalBarsView(quality: candidate.signalQuality)
                         Text("\(candidate.connectionReadinessLabel) · \(candidate.formattedRSSI)")
                             .font(.system(size: 14, weight: .regular))
@@ -246,12 +253,14 @@ public struct ConnectionBottomSheet: View {
         switch session.connectionState {
         case .bluetoothOff, .unauthorized, .unsupported:
             return session.connectionState.detailMessage
+        case .connecting, .reconnecting:
+            return "Waiting for earbuds to respond over BLE. Keep the case open or wear the right earbud — or select another device below."
         default:
             if let candidate = session.activeCandidateDevice, !candidate.isConnectable {
-                return "Battery broadcast detected. Pair your earbuds in iOS Settings → Bluetooth (or open the case / put them in Pairing Mode) to enable full BLE controls."
+                return "Live battery broadcast detected. Pair your earbuds in iOS Settings → Bluetooth (or select your renamed earbuds below) for full BLE controls."
             }
-            if session.activeCandidateDevice == nil && session.connectionState == .scanning {
-                return "Pair your Galaxy Buds in iOS Settings → Bluetooth first, then open the case or wear an earbud."
+            if session.visibleDiscoveredDevices.isEmpty && session.connectionState == .scanning {
+                return "Pair your Galaxy Buds in iOS Settings → Bluetooth first, then open the case or put them in Pairing Mode."
             }
             return nil
         }
@@ -307,17 +316,22 @@ public struct ConnectionBottomSheet: View {
         return session.activeCandidateDevice?.advertisedBattery ?? BudsBatteryState()
     }
 
-    // MARK: - Multiple Nearby Devices Selector
+    // MARK: - Discovered & Nearby Devices Selector
 
     private var nearbySelectorList: some View {
-        ScrollView {
+        let devices = Array(session.visibleDiscoveredDevices.prefix(12))
+
+        return ScrollView {
             VStack(spacing: 0) {
                 HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding, trailingInset: LayoutMetrics.horizontalPadding)
 
-                ForEach(session.discoveredDevices.prefix(6)) { device in
+                ForEach(devices) { device in
                     let isSelected = device.id == session.activeCandidateDevice?.id
                     Button {
                         session.selectedDiscoveryID = device.id
+                        if device.isConnectable {
+                            session.connect(to: device.id)
+                        }
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -353,7 +367,7 @@ public struct ConnectionBottomSheet: View {
                 }
             }
         }
-        .frame(maxHeight: 196)
+        .frame(maxHeight: 204)
     }
 
     private func deviceSubtitle(_ device: DiscoveredBudsDevice) -> String {
@@ -384,7 +398,11 @@ public struct ConnectionBottomSheet: View {
                     session.connectionState == .reconnecting
 
                 Button {
-                    session.connectToCandidate()
+                    if isConnecting {
+                        session.startScanning()
+                    } else {
+                        session.connectToCandidate()
+                    }
                 } label: {
                     HStack(spacing: 10) {
                         if isConnecting {
@@ -396,7 +414,7 @@ public struct ConnectionBottomSheet: View {
                     }
                 }
                 .buttonStyle(MonochromePrimaryButtonStyle())
-                .disabled(isConnecting || session.connectionState == .bluetoothOff || session.connectionState == .unauthorized)
+                .disabled(session.connectionState == .bluetoothOff || session.connectionState == .unauthorized)
 
                 Button("Cancel") {
                     dismissSheet(userCancelled: true)
@@ -409,14 +427,14 @@ public struct ConnectionBottomSheet: View {
     private var connectButtonTitle: String {
         switch session.connectionState {
         case .connecting:
-            return "Connecting…"
+            return "Connecting… (Tap to Rescan)"
         case .discoveringServices:
             return "Preparing Controls…"
         case .reconnecting:
-            return "Reconnecting…"
+            return "Reconnecting… (Tap to Rescan)"
         default:
             if let candidate = session.activeCandidateDevice {
-                return candidate.isConnectable ? "Connect" : "Retry Paired Connection"
+                return candidate.isConnectable ? "Connect" : "Refresh Paired Earbuds"
             }
             return "Scan Again"
         }
@@ -432,7 +450,7 @@ public struct ConnectionBottomSheet: View {
             .onEnded { value in
                 let shouldDismiss = value.translation.height > 110 || value.predictedEndTranslation.height > 200
                 if shouldDismiss {
-                    dismissSheet(userCancelled: !session.isConnected)
+                    dismissSheet(userCancelled: false)
                 } else {
                     withAnimation(Motion.sheetSpring) {
                         dragOffset = 0

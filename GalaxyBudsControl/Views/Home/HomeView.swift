@@ -147,8 +147,12 @@ public struct HomeView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 12)
 
-                Button(session.activeCandidateDevice != nil ? "Connect" : "Find Earbuds Nearby") {
+                let readySamsung = session.activeCandidateDevice.map { $0.isConnectable && $0.isConfirmedSamsung } ?? false
+                Button(readySamsung ? "Connect" : "Find Earbuds Nearby") {
                     session.presentConnectionSheet()
+                    if readySamsung {
+                        session.connectToCandidate()
+                    }
                 }
                 .buttonStyle(MonochromePrimaryButtonStyle())
                 .padding(.top, 6)
