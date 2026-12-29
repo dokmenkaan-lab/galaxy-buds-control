@@ -23,10 +23,10 @@
         {
           "version": "2.3",
           "buildVersion": "5",
-          "date": "2026-12-29T20:20:00Z",
+          "date": "2026-12-29T20:27:02Z",
           "localizedDescription": "ANC & Equalizer BLE fix + macOS & Windows companion releases: switches A7A48311 settings writes to writeWithoutResponse, sends the 0x88 Manager Info handshake ([01 01 22]) on BLE connect, allows re-tapping Listening Mode segments to resend commands, automatically switches off Battery-only peripherals onto sibling A7A473E9 control earbuds, and adds an actionable control-pipe notice on Home.",
           "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.3/GalaxyBudsControl.ipa",
-          "size": 835000,
+          "size": 839734,
           "minOSVersion": "17.0"
         },
         {
@@ -80,7 +80,7 @@
       "title": "Galaxy Buds Control 2.3 — ANC/EQ Fix + Mac & Windows",
       "identifier": "galaxy_buds_control_2_3",
       "caption": "Fixes ANC & EQ BLE writes (writeWithoutResponse + 0x88 handshake + sibling A7A473E9 auto-switch) and launches native macOS Universal DMG & Windows x64 EXE apps.",
-      "date": "2026-12-29T20:20:00Z",
+      "date": "2026-12-29T20:27:02Z",
       "tintColor": "#000000",
       "notify": false,
       "url": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",
