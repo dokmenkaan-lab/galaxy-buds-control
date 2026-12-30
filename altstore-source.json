@@ -22,7 +22,7 @@
       "versions": [
         {
           "version": "2.4",
-          "buildVersion": "5",
+          "buildVersion": "6",
           "date": "2026-12-30T10:28:26Z",
           "localizedDescription": "Deep ANC, Equalizer & RFCOMM reliability fix across iOS, macOS & Windows: aligns iOS BLE A7A48311 writes with hardware-verified writeWithResponse + automatic ATT-error fallback to writeWithoutResponse, removes unsolicited 0x88 BLE handshake, resets stale GATT state on every reconnect, keeps scanning when battery-only to auto-upgrade onto sibling A7A473E9 control buds, adds BLE Write Mode selector & live ATT delivery feedback (zero silent disabled taps), fixes macOS IOBluetooth writeSync & Ventura+ SDP/RFCOMM open, and fixes Windows RFCOMM DataWriter FlushAsync crash & per-UUID service retries.",
           "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.4/GalaxyBudsControl.ipa",
