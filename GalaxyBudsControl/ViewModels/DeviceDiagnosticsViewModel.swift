@@ -63,6 +63,8 @@ public final class DeviceDiagnosticsViewModel {
         }
         lines.append("Peripheral UUID: \(session.deviceInfo.formattedPeripheralID)")
         lines.append("Samsung Control Pipe (A7A473E9): \(session.deviceInfo.hasSamsungControlPipe ? "Available" : "Unavailable")")
+        lines.append("BLE Write Mode: \(session.bleWriteMode.description)")
+        lines.append("Last Command: \(session.lastWriteFeedback ?? "None")")
         lines.append("Inbound Protocol Readback: \(session.deviceInfo.hasReceivedInboundProtocolFrame ? "Active" : "RFCOMM-Only on Current Firmware")")
         lines.append("MTU Write Limit: \(session.deviceInfo.maxWriteLength) bytes")
         lines.append("Current RSSI: \(formattedCurrentRSSI) (\(session.signalQuality.title))")

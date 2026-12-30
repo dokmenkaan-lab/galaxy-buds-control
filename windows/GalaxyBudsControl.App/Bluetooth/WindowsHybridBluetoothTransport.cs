@@ -40,11 +40,13 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
     private BluetoothDevice? _classicDevice;
     private RfcommDeviceService? _rfcommService;
     private StreamSocket? _rfcommSocket;
+    private DataWriter? _rfcommWriter;
     private CancellationTokenSource? _rfcommReadCts;
 
     private BluetoothLEDevice? _bleDevice;
     private GattDeviceService? _bleControlService;
     private GattCharacteristic? _bleWriteChar;
+    private bool _bleFallbackNoRsp;
     private readonly List<GattDeviceService> _ownedGattServices = [];
     private readonly List<(GattCharacteristic Char, int Slot)> _gattBatteryChars = [];
 
@@ -198,28 +200,36 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
         await _writeLock.WaitAsync();
         try
         {
-            if (_rfcommSocket is not null)
+            if (_rfcommWriter is not null && _rfcommSocket is not null)
             {
-                using var writer = new DataWriter(_rfcommSocket.OutputStream);
-                writer.WriteBytes(frame);
-                await writer.StoreAsync();
-                await writer.FlushAsync();
-                writer.DetachStream();
-                EmitLog(LogCategory.Tx, description, SamsungPacketCodec.ToHex(frame));
+                // Persistent DataWriter + StoreAsync() only (never FlushAsync on WinRT Bluetooth StreamSocket!).
+                _rfcommWriter.WriteBytes(frame);
+                await _rfcommWriter.StoreAsync();
+                EmitLog(LogCategory.Tx, $"{description} (RFCOMM)", SamsungPacketCodec.ToHex(frame));
                 return;
             }
 
             if (_bleWriteChar is not null)
             {
-                var option = _bleWriteChar.CharacteristicProperties.HasFlag(GattCharacteristicProperties.WriteWithoutResponse)
-                    ? GattWriteOption.WriteWithoutResponse
-                    : GattWriteOption.WriteWithResponse;
+                bool canWithRsp = _bleWriteChar.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Write);
+                bool canNoRsp = _bleWriteChar.CharacteristicProperties.HasFlag(GattCharacteristicProperties.WriteWithoutResponse);
+                var option = (!_bleFallbackNoRsp && canWithRsp)
+                    ? GattWriteOption.WriteWithResponse
+                    : (canNoRsp ? GattWriteOption.WriteWithoutResponse : GattWriteOption.WriteWithResponse);
+
                 var result = await _bleWriteChar.WriteValueAsync(ToBuffer(frame), option);
+                if (result != GattCommunicationStatus.Success && option == GattWriteOption.WriteWithResponse && canNoRsp)
+                {
+                    EmitLog(LogCategory.Bluetooth, $"BLE WriteWithResponse returned {result}; switching to WriteWithoutResponse…");
+                    _bleFallbackNoRsp = true;
+                    result = await _bleWriteChar.WriteValueAsync(ToBuffer(frame), GattWriteOption.WriteWithoutResponse);
+                    option = GattWriteOption.WriteWithoutResponse;
+                }
                 if (result != GattCommunicationStatus.Success)
                 {
                     throw new IOException($"BLE GATT write failed ({result}).");
                 }
-                EmitLog(LogCategory.Tx, description, SamsungPacketCodec.ToHex(frame));
+                EmitLog(LogCategory.Tx, $"{description} (BLE {(option == GattWriteOption.WriteWithoutResponse ? "noRsp" : "withRsp")})", SamsungPacketCodec.ToHex(frame));
                 return;
             }
 
@@ -350,28 +360,52 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
             }
 
             SetStatus(ConnectionStatusKind.DiscoveringServices);
-            var servicesResult = await _classicDevice.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
-            if (servicesResult.Error != BluetoothError.Success || servicesResult.Services.Count == 0)
-            {
-                EmitLog(LogCategory.Bluetooth, $"Uncached RFCOMM lookup returned {servicesResult.Error} ({servicesResult.Services.Count} services); trying cached records…");
-                servicesResult = await _classicDevice.GetRfcommServicesAsync(BluetoothCacheMode.Cached);
-            }
-
-            var discoveredIds = servicesResult.Services.Select(s => s.ServiceId.Uuid.ToString("D").ToUpperInvariant()).ToList();
-            _deviceInfo.DiscoveredServices = discoveredIds;
-            DeviceInfoUpdated?.Invoke(_deviceInfo);
-            EmitLog(LogCategory.Bluetooth, $"RFCOMM services found ({discoveredIds.Count}): {string.Join(", ", discoveredIds)}");
 
             var preferredUuids = entry.Model == GalaxyBudsModel.BudsPro
                 ? new[] { SamsungUuids.RfcommSppStandard, SamsungUuids.RfcommSppNew, SamsungUuids.RfcommSmepSpp, SamsungUuids.RfcommSppLegacy }
                 : SamsungUuids.OrderedRfcommUuids;
 
             RfcommDeviceService? matched = null;
-            foreach (var targetUuid in preferredUuids)
+            var discoveredIds = new List<string>();
+
+            // Query each Samsung RFCOMM UUID explicitly (uncached, with short retries for Windows 11 LE Audio buds).
+            for (int attempt = 1; attempt <= 3 && matched is null; attempt++)
             {
-                matched = servicesResult.Services.FirstOrDefault(s => s.ServiceId.Uuid == targetUuid);
-                if (matched is not null) break;
+                foreach (var targetUuid in preferredUuids)
+                {
+                    var targeted = await _classicDevice.GetRfcommServicesForIdAsync(
+                        RfcommServiceId.FromUuid(targetUuid),
+                        BluetoothCacheMode.Uncached);
+                    if (targeted.Services.Count > 0)
+                    {
+                        matched = targeted.Services[0];
+                        discoveredIds.Add(matched.ServiceId.Uuid.ToString("D").ToUpperInvariant());
+                        break;
+                    }
+                }
+
+                if (matched is null && attempt < 3)
+                {
+                    EmitLog(LogCategory.Bluetooth, $"RFCOMM service not ready yet (attempt {attempt}/3); retrying…");
+                    await Task.Delay(750);
+                }
             }
+
+            // Fallback: enumerate all cached/uncached RFCOMM records so diagnostics show everything exposed.
+            if (matched is null)
+            {
+                var allResult = await _classicDevice.GetRfcommServicesAsync(BluetoothCacheMode.Cached);
+                discoveredIds = allResult.Services.Select(s => s.ServiceId.Uuid.ToString("D").ToUpperInvariant()).ToList();
+                foreach (var targetUuid in preferredUuids)
+                {
+                    matched = allResult.Services.FirstOrDefault(s => s.ServiceId.Uuid == targetUuid);
+                    if (matched is not null) break;
+                }
+            }
+
+            _deviceInfo.DiscoveredServices = discoveredIds;
+            DeviceInfoUpdated?.Invoke(_deviceInfo);
+            EmitLog(LogCategory.Bluetooth, $"RFCOMM services found ({discoveredIds.Count}): {string.Join(", ", discoveredIds)}");
 
             if (matched is null)
             {
@@ -382,10 +416,21 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
 
             _rfcommService = matched;
             _rfcommSocket = new StreamSocket();
-            await _rfcommSocket.ConnectAsync(
-                matched.ConnectionHostName,
-                matched.ConnectionServiceName,
-                SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication);
+            try
+            {
+                await _rfcommSocket.ConnectAsync(matched.ConnectionHostName, matched.ConnectionServiceName);
+            }
+            catch
+            {
+                _rfcommSocket.Dispose();
+                _rfcommSocket = new StreamSocket();
+                await _rfcommSocket.ConnectAsync(
+                    matched.ConnectionHostName,
+                    matched.ConnectionServiceName,
+                    SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication);
+            }
+
+            _rfcommWriter = new DataWriter(_rfcommSocket.OutputStream);
 
             _deviceInfo.Transport = BluetoothTransportKind.RfcommClassic;
             _deviceInfo.HasControlPipe = true;
@@ -407,9 +452,15 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
         }
         catch (Exception ex)
         {
-            EmitLog(LogCategory.Error, $"RFCOMM connection failed: {ex.Message}");
+            var hint = ((uint)ex.HResult) switch
+            {
+                0x80072740 => "Another app (such as Samsung Galaxy Buds) is already using the RFCOMM channel. Close it and retry.",
+                0x80070490 => "SPP server unavailable. Place both earbuds in the charging case, close it for 5 seconds, then reopen and retry.",
+                _ => ex.Message
+            };
+            EmitLog(LogCategory.Error, $"RFCOMM connection failed: {hint}");
             await DisconnectInternalAsync(notifyIdle: false);
-            SetStatus(ConnectionStatusKind.Failed, $"RFCOMM connection failed: {ex.Message}");
+            SetStatus(ConnectionStatusKind.Failed, $"RFCOMM connection failed: {hint}");
         }
     }
 
@@ -567,14 +618,6 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
             DeviceInfoUpdated?.Invoke(_deviceInfo);
             SetStatus(ConnectionStatusKind.Connected);
             EmitLog(LogCategory.Bluetooth, $"BLE GATT connected (Control Pipe: {_deviceInfo.HasControlPipe})");
-            if (_bleWriteChar is not null)
-            {
-                try
-                {
-                    await SendFrameAsync(BudsCommandBuilder.ManagerInfo(), "Send Manager Info Handshake (0x88)");
-                }
-                catch { }
-            }
         }
         catch (Exception ex)
         {
@@ -748,6 +791,12 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
         _rfcommReadCts?.Dispose();
         _rfcommReadCts = null;
 
+        if (_rfcommWriter is not null)
+        {
+            try { _rfcommWriter.DetachStream(); } catch { }
+            try { _rfcommWriter.Dispose(); } catch { }
+            _rfcommWriter = null;
+        }
         try { _rfcommSocket?.Dispose(); } catch { }
         _rfcommSocket = null;
         try { _rfcommService?.Dispose(); } catch { }
@@ -756,6 +805,7 @@ public sealed class WindowsHybridBluetoothTransport : IBluetoothBudsTransport
         _classicDevice = null;
 
         _bleWriteChar = null;
+        _bleFallbackNoRsp = false;
         _bleControlService = null;
         _gattBatteryChars.Clear();
         foreach (var svc in _ownedGattServices)

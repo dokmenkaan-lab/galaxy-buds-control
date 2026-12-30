@@ -31,6 +31,9 @@ public final class BudsSessionViewModel {
 
     public private(set) var lastErrorMessage: String?
     public private(set) var lastStatusBanner: String?
+    public private(set) var lastWriteFeedback: String?
+    public private(set) var lastWriteSucceeded: Bool?
+    public private(set) var bleWriteMode: BLEWriteMode = .automatic
 
     // MARK: - Dependencies
 
@@ -288,6 +291,28 @@ public final class BudsSessionViewModel {
     public func refreshTelemetry() {
         guard isConnected else { return }
         bluetoothService.refreshTelemetry()
+    }
+
+    public func setBLEWriteMode(_ mode: BLEWriteMode) {
+        haptics.trigger(.selection)
+        bleWriteMode = mode
+        bluetoothService.bleWriteMode = mode
+        showTemporaryBanner("BLE write mode: \(mode.description)")
+    }
+
+    public func retryControlPipe() {
+        haptics.trigger(.lightImpact)
+        lastErrorMessage = nil
+        bluetoothService.retryControlPipeDiscovery()
+        showTemporaryBanner("Searching for Samsung control pipe (A7A473E9)…")
+    }
+
+    public func sendManagerHandshake() {
+        haptics.trigger(.lightImpact)
+        let frame = Buds2ProCommandBuilder.managerInfo()
+        dispatchControlCommand(frame, description: "Manager Info Handshake (0x88)") {
+            showTemporaryBanner("Sent 0x88 Manager Info handshake.")
+        }
     }
 
     public func clearLogs() {
@@ -576,17 +601,51 @@ public final class BudsSessionViewModel {
         description: String,
         onSuccess: () -> Void
     ) {
+        guard isConnected else {
+            haptics.trigger(.error)
+            lastErrorMessage = "Connect your \(activeModel.displayName) first to control ANC and Equalizer."
+            presentConnectionSheet()
+            scheduleBannerClear(seconds: 7)
+            return
+        }
+
+        if !deviceInfo.hasSamsungControlPipe {
+            haptics.trigger(.error)
+            bluetoothService.retryControlPipeDiscovery()
+            let servicesText = deviceInfo.discoveredServiceUUIDs.isEmpty
+                ? "none"
+                : deviceInfo.discoveredServiceUUIDs.joined(separator: ", ")
+            #if os(iOS)
+            if !activeModel.supportsIOSBLEControl {
+                lastErrorMessage = "\(activeModel.displayName) exposes Battery only over iOS BLE (Samsung restricts ANC & EQ on this model to Classic RFCOMM). Use the macOS or Windows app for full ANC & EQ."
+            } else {
+                lastErrorMessage = "Samsung BLE control channel (A7A473E9) was not found on this handle (services: \(servicesText)). Retrying discovery — keep both buds awake or open Pairing Mode."
+            }
+            #else
+            lastErrorMessage = "Control channel not active yet (services: \(servicesText)). Retrying discovery — reconnect via Bluetooth Classic RFCOMM."
+            #endif
+            lastWriteSucceeded = false
+            lastWriteFeedback = "Blocked — missing control pipe"
+            appendLog(DeviceLogEntry(category: .error, message: lastErrorMessage ?? "Missing control pipe"))
+            scheduleBannerClear(seconds: 10)
+            return
+        }
+
         do {
             try bluetoothService.sendFrame(frame, description: description)
             onSuccess()
             lastErrorMessage = nil
+            lastWriteSucceeded = true
+            lastWriteFeedback = "Sent: \(description)"
             persistCurrentControlState()
         } catch {
             haptics.trigger(.error)
             let message = error.localizedDescription
             lastErrorMessage = message
+            lastWriteSucceeded = false
+            lastWriteFeedback = "Failed: \(message)"
             appendLog(DeviceLogEntry(category: .error, message: message))
-            scheduleBannerClear()
+            scheduleBannerClear(seconds: 8)
         }
     }
 
@@ -637,6 +696,14 @@ public final class BudsSessionViewModel {
             }
         case .inboundProtocolEvent(let protoEvent):
             handleInboundProtocolEvent(protoEvent)
+        case let .writeStatusUpdated(succeeded, detail):
+            lastWriteSucceeded = succeeded
+            lastWriteFeedback = detail
+            if !succeeded {
+                haptics.trigger(.error)
+                lastErrorMessage = detail
+                scheduleBannerClear(seconds: 8)
+            }
         case .logEmitted(let entry):
             appendLog(entry)
         }

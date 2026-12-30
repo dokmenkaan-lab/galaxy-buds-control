@@ -268,6 +268,55 @@ final class BudsSessionViewModelTests: XCTestCase {
 
         vm.stop()
     }
+
+    @MainActor
+    func testMissingControlPipeTriggersRetryAndWriteStatusUpdates() async throws {
+        let bluetooth = FakeBluetoothService()
+        let store = InMemorySettingsStore()
+        let notifications = RecordingNotificationService()
+        let haptics = NoOpHaptics()
+
+        let vm = BudsSessionViewModel(
+            bluetoothService: bluetooth,
+            settingsStore: store,
+            notificationService: notifications,
+            haptics: haptics
+        )
+        vm.start()
+
+        // Connected battery-only (missing A7A473E9)
+        let id = UUID()
+        bluetooth.emit(.deviceInfoUpdated(BudsDeviceInfo(
+            peripheralID: id,
+            model: .buds2Pro,
+            name: "Galaxy Buds2 Pro",
+            hasSamsungControlPipe: false,
+            discoveredServiceUUIDs: ["180F"]
+        )))
+        bluetooth.emit(.connectionStateChanged(.connected))
+        try await Task.sleep(for: .milliseconds(80))
+
+        // Tapping ANC triggers control pipe retry & surfaces clear error instead of silent no-op
+        vm.setListeningMode(.anc)
+        XCTAssertEqual(bluetooth.retryControlPipeCalls, 1)
+        XCTAssertNotNil(vm.lastErrorMessage)
+        XCTAssertEqual(vm.lastWriteSucceeded, false)
+
+        // Switching BLE write mode forwards directly to Bluetooth service
+        vm.setBLEWriteMode(.withoutResponse)
+        XCTAssertEqual(bluetooth.bleWriteMode, .withoutResponse)
+
+        // Write status updates propagate cleanly to ViewModel
+        bluetooth.emit(.writeStatusUpdated(succeeded: true, detail: "Confirmed: Set Listening Mode -> Noise Cancellation"))
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(vm.lastWriteSucceeded, true)
+        XCTAssertEqual(vm.lastWriteFeedback, "Confirmed: Set Listening Mode -> Noise Cancellation")
+
+        // Verify Buds Core color ID (322)
+        XCTAssertEqual(GalaxyBudsModel.identify(modelColorID: 322)?.model, .budsCore)
+
+        vm.stop()
+    }
 }
 
 // MARK: - Protocol Test Doubles
@@ -278,6 +327,8 @@ private final class FakeBluetoothService: BudsBluetoothServiceProtocol {
     private let continuation: AsyncStream<BluetoothServiceEvent>.Continuation
     var currentConnectionState: ConnectionState = .idle
     var includeAllNearbyDevices: Bool = false
+    var bleWriteMode: BLEWriteMode = .automatic
+    var retryControlPipeCalls: Int = 0
     var sentFrames: [(Data, String)] = []
 
     init() {
@@ -300,6 +351,9 @@ private final class FakeBluetoothService: BudsBluetoothServiceProtocol {
     func disconnect() {}
     func refreshRSSI() {}
     func refreshTelemetry() {}
+    func retryControlPipeDiscovery() {
+        retryControlPipeCalls += 1
+    }
 
     func sendFrame(_ frame: Data, description: String) throws {
         sentFrames.append((frame, description))

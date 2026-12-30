@@ -67,6 +67,12 @@ public sealed class ProtocolAndSessionTests
             Assert.Equal(model, GalaxyBudsModelCatalog.IdentifyByModelNumber(model.GetModelNumber()));
             Assert.Equal(model, GalaxyBudsModelCatalog.IdentifyByName(model.GetDisplayName()));
         }
+
+        Assert.Equal(GalaxyBudsModel.BudsCore, GalaxyBudsModelCatalog.IdentifyByModelColorId(322)?.Model);
+        Assert.Equal(GalaxyBudsModel.BudsFE, GalaxyBudsModelCatalog.IdentifyByModelColorId(330)?.Model);
+        Assert.Equal(GalaxyBudsModel.Buds3, GalaxyBudsModelCatalog.IdentifyByModelColorId(333)?.Model);
+        Assert.Equal(GalaxyBudsModel.Buds3FE, GalaxyBudsModelCatalog.IdentifyByModelColorId(347)?.Model);
+        Assert.Equal(GalaxyBudsModel.Buds4Pro, GalaxyBudsModelCatalog.IdentifyByModelColorId(359)?.Model);
     }
 
     [Fact]

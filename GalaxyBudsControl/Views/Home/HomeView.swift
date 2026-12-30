@@ -51,11 +51,22 @@ public struct HomeView: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 } else if session.isConnected && !session.deviceInfo.hasSamsungControlPipe {
                     VStack(spacing: 10) {
-                        noticeStrip("Connected for Battery only — Samsung BLE control pipe (A7A473E9) was not exposed by this Bluetooth handle. Switch to the other earbud or use the macOS / Windows app for Classic RFCOMM models (Buds2, Buds FE, Buds3 FE).")
-                        Button("Switch Device / Retry Control Pipe") {
-                            session.presentConnectionSheet()
+                        noticeStrip(
+                            session.activeModel.supportsIOSBLEControl
+                                ? "Connected for Battery only — Samsung BLE control pipe (A7A473E9) was not exposed by this Bluetooth handle. Retry discovery, switch to the other earbud, or enter Pairing Mode."
+                                : "Connected for Battery only — \(session.activeModel.displayName) restricts ANC & EQ to Bluetooth Classic RFCOMM (available in our macOS & Windows apps)."
+                        )
+                        HStack(spacing: 10) {
+                            Button("Retry Control Pipe") {
+                                session.retryControlPipe()
+                            }
+                            .buttonStyle(MonochromePrimaryButtonStyle())
+
+                            Button("Switch Device") {
+                                session.presentConnectionSheet()
+                            }
+                            .buttonStyle(MonochromeSecondaryButtonStyle())
                         }
-                        .buttonStyle(MonochromeSecondaryButtonStyle())
                     }
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
                     .padding(.bottom, 20)
@@ -259,15 +270,15 @@ public struct HomeView: View {
                         session.setListeningMode(mode)
                     }
                 )
-                .disabled(!session.canSendCommands)
+                .opacity(session.canSendCommands ? 1.0 : 0.45)
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(session.controls.listeningMode.subtitle)
+                    Text(session.lastWriteFeedback ?? session.controls.listeningMode.subtitle)
                         .font(.system(size: 14))
                         .foregroundStyle(palette.secondary)
                     Spacer()
                     if session.isConnected && !session.controls.isSyncedFromHardware {
-                        Text("Last applied")
+                        Text(session.canSendCommands ? "Last applied" : "No control pipe")
                             .font(.system(size: 12))
                             .foregroundStyle(palette.tertiary)
                     }

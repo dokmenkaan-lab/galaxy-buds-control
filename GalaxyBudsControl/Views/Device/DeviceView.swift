@@ -7,11 +7,17 @@
 //
 
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 public struct DeviceView: View {
     @Environment(\.monochromePalette) private var palette
     private let session: BudsSessionViewModel
     private let diagnostics: DeviceDiagnosticsViewModel
+    @State private var didCopyLog = false
 
     public init(session: BudsSessionViewModel, diagnostics: DeviceDiagnosticsViewModel) {
         self.session = session
@@ -180,6 +186,9 @@ public struct DeviceView: View {
             #endif
             HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
+            MinimalInfoRow("Last Command", value: session.lastWriteFeedback ?? "None")
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
             MinimalInfoRow("ATT Write Limit", value: "\(session.deviceInfo.maxWriteLength) bytes", monospacedValue: true)
 
             if !session.deviceInfo.discoveredServiceUUIDs.isEmpty {
@@ -191,8 +200,45 @@ public struct DeviceView: View {
                 )
             }
 
+            HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("BLE Write Mode")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(palette.secondary)
+                    Spacer()
+                    Text(session.bleWriteMode.description)
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.tertiary)
+                }
+
+                MonochromeSegmentedControl(
+                    options: BLEWriteMode.allCases,
+                    selection: session.bleWriteMode,
+                    title: { $0.title },
+                    onSelect: { mode in
+                        session.setBLEWriteMode(mode)
+                    }
+                )
+            }
+            .padding(.horizontal, LayoutMetrics.horizontalPadding)
+            .padding(.vertical, 14)
+
             VStack(spacing: 10) {
                 if session.isConnected {
+                    if !session.deviceInfo.hasSamsungControlPipe {
+                        Button("Retry Control Pipe Discovery") {
+                            session.retryControlPipe()
+                        }
+                        .buttonStyle(MonochromePrimaryButtonStyle())
+                    } else {
+                        Button("Send 0x88 Handshake (Optional)") {
+                            session.sendManagerHandshake()
+                        }
+                        .buttonStyle(MonochromeSecondaryButtonStyle())
+                    }
+
                     Button("Disconnect") {
                         session.disconnect()
                     }
@@ -205,7 +251,7 @@ public struct DeviceView: View {
                 }
             }
             .padding(.horizontal, LayoutMetrics.horizontalPadding)
-            .padding(.top, 18)
+            .padding(.top, 12)
         }
     }
 
@@ -258,6 +304,15 @@ public struct DeviceView: View {
                     .foregroundStyle(palette.secondary)
 
                 Spacer()
+
+                Button(didCopyLog ? "Copied" : "Copy") {
+                    copyDiagnosticsToClipboard()
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.primary)
+
+                Text("·")
+                    .foregroundStyle(palette.tertiary)
 
                 ShareLink(item: diagnostics.buildDiagnosticReport()) {
                     Text("Export")
@@ -354,5 +409,20 @@ public struct DeviceView: View {
         }
         .padding(.horizontal, LayoutMetrics.horizontalPadding)
         .padding(.vertical, 10)
+    }
+
+    private func copyDiagnosticsToClipboard() {
+        let report = diagnostics.buildDiagnosticReport()
+        #if canImport(UIKit)
+        UIPasteboard.general.string = report
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(report, forType: .string)
+        #endif
+        didCopyLog = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            didCopyLog = false
+        }
     }
 }

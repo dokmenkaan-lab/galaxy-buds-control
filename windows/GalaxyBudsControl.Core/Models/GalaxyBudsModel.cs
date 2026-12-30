@@ -109,40 +109,49 @@ public static class GalaxyBudsModelCatalog
 
     public static (GalaxyBudsModel Model, string ColorName)? IdentifyByModelColorId(ushort id) => id switch
     {
-        // Buds Pro
+        // Buds Pro (SM-R190)
         298 => (GalaxyBudsModel.BudsPro, "Phantom Black"),
         299 => (GalaxyBudsModel.BudsPro, "Phantom Silver"),
         300 => (GalaxyBudsModel.BudsPro, "Phantom Violet"),
         301 => (GalaxyBudsModel.BudsPro, "Phantom White"),
-        // Buds2
-        312 => (GalaxyBudsModel.Buds2, "Graphite"),
+        // Buds2 (SM-R177)
         313 => (GalaxyBudsModel.Buds2, "White"),
-        314 => (GalaxyBudsModel.Buds2, "Olive"),
-        315 => (GalaxyBudsModel.Buds2, "Lavender"),
-        316 => (GalaxyBudsModel.Buds2, "Onyx"),
-        // Buds2 Pro
+        314 => (GalaxyBudsModel.Buds2, "Graphite"),
+        315 => (GalaxyBudsModel.Buds2, "Yellow"),
+        316 => (GalaxyBudsModel.Buds2, "Olive"),
+        317 => (GalaxyBudsModel.Buds2, "Lavender"),
+        318 => (GalaxyBudsModel.Buds2, "Thom Browne"),
+        319 => (GalaxyBudsModel.Buds2, "Maison Kitsuné"),
+        320 => (GalaxyBudsModel.Buds2, "Onyx"),
+        321 => (GalaxyBudsModel.Buds2, "Grey"),
+        14337 => (GalaxyBudsModel.Buds2, "Standard"),
+        // Buds Core (SM-R410)
+        322 => (GalaxyBudsModel.BudsCore, "Graphite"),
+        323 => (GalaxyBudsModel.BudsCore, "White"),
+        // Buds2 Pro (SM-R510)
+        325 => (GalaxyBudsModel.Buds2Pro, "Standard"),
         326 => (GalaxyBudsModel.Buds2Pro, "Graphite"),
         327 => (GalaxyBudsModel.Buds2Pro, "White"),
         328 => (GalaxyBudsModel.Buds2Pro, "Bora Purple"),
-        // Buds FE
-        334 => (GalaxyBudsModel.BudsFE, "Graphite"),
-        335 => (GalaxyBudsModel.BudsFE, "White"),
-        // Buds3
-        338 => (GalaxyBudsModel.Buds3, "Silver"),
-        339 => (GalaxyBudsModel.Buds3, "White"),
-        // Buds3 Pro
+        // Buds FE (SM-R400N)
+        330 => (GalaxyBudsModel.BudsFE, "Graphite"),
+        331 => (GalaxyBudsModel.BudsFE, "White"),
+        // Buds3 (SM-R530)
+        333 => (GalaxyBudsModel.Buds3, "Silver"),
+        334 => (GalaxyBudsModel.Buds3, "White"),
+        // Buds3 Pro (SM-R630)
         340 => (GalaxyBudsModel.Buds3Pro, "Silver"),
         341 => (GalaxyBudsModel.Buds3Pro, "White"),
-        // Buds3 FE
-        351 => (GalaxyBudsModel.Buds3FE, "Graphite"),
-        352 => (GalaxyBudsModel.Buds3FE, "White"),
-        // Buds4
-        355 => (GalaxyBudsModel.Buds4, "White"),
-        356 => (GalaxyBudsModel.Buds4, "Black"),
-        // Buds4 Pro
-        358 => (GalaxyBudsModel.Buds4Pro, "White"),
+        // Buds3 FE (SM-R420)
+        347 => (GalaxyBudsModel.Buds3FE, "Silver"),
+        348 => (GalaxyBudsModel.Buds3FE, "White"),
+        // Buds4 (SM-R540)
+        355 => (GalaxyBudsModel.Buds4, "Black"),
+        356 => (GalaxyBudsModel.Buds4, "White"),
+        // Buds4 Pro (SM-R640)
         359 => (GalaxyBudsModel.Buds4Pro, "Black"),
-        360 => (GalaxyBudsModel.Buds4Pro, "Pink Gold"),
+        360 => (GalaxyBudsModel.Buds4Pro, "White"),
+        361 => (GalaxyBudsModel.Buds4Pro, "Apricot"),
         _ => null
     };
 

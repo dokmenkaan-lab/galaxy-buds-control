@@ -262,6 +262,18 @@ public enum GalaxyBudsModel: String, CaseIterable, Codable, Sendable, Identifiab
         }
     }
 
+    /// Whether this model's firmware natively exposes the Samsung BLE GATT control service (`A7A473E9`) on iOS.
+    /// Older Classic-only models (Buds Pro, Buds2, Buds FE, Buds3 FE) only emit passive `0x0075` battery
+    /// broadcasts over BLE on iPhone and require Bluetooth Classic RFCOMM (macOS / Windows) for ANC & EQ.
+    public var supportsIOSBLEControl: Bool {
+        switch self {
+        case .buds2Pro, .budsCore, .buds3, .buds3Pro, .buds4, .buds4Pro:
+            return true
+        case .budsPro, .buds2, .budsFE, .buds3FE:
+            return false
+        }
+    }
+
     // MARK: - Hardware Model / Color ID Registry
 
     /// Resolves a Samsung Easy Setup model/color ID (e.g. `0x0146` -> Buds2 Pro Graphite,
@@ -284,6 +296,9 @@ public enum GalaxyBudsModel: String, CaseIterable, Codable, Sendable, Identifiab
         case 320: return (.buds2, "Onyx")
         case 321: return (.buds2, "Grey")
         case 14337: return (.buds2, "Standard")
+        // Galaxy Buds Core (SM-R410)
+        case 322: return (.budsCore, "Graphite")
+        case 323: return (.budsCore, "White")
         // Galaxy Buds2 Pro (SM-R510)
         case 325: return (.buds2Pro, "Standard")
         case 326: return (.buds2Pro, "Graphite")

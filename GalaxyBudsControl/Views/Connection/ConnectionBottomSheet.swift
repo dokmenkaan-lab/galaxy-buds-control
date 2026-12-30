@@ -125,7 +125,7 @@ public struct ConnectionBottomSheet: View {
                                 session.setListeningMode(mode)
                             }
                         )
-                        .disabled(!session.canSendCommands)
+                        .opacity(session.canSendCommands ? 1.0 : 0.45)
                     }
                     .padding(.horizontal, LayoutMetrics.horizontalPadding)
                 }

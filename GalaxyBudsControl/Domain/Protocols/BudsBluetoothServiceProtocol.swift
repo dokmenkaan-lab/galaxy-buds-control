@@ -7,6 +7,35 @@
 
 import Foundation
 
+/// Strategy for writing Samsung `FD ... DD` command frames over BLE GATT characteristic `A7A48311`.
+public enum BLEWriteMode: String, CaseIterable, Codable, Sendable, Identifiable {
+    /// Hardware-verified default: prefers `.withResponse` when advertised by `A7A48311` (for ATT delivery
+    /// confirmation) and automatically falls back to `.withoutResponse` if an ATT error is returned.
+    case automatic
+    /// Forces GATT Write With Response (`.withResponse`) when supported.
+    case withResponse
+    /// Forces GATT Write Without Response (`.withoutResponse`) when supported.
+    case withoutResponse
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .automatic: return "Auto"
+        case .withResponse: return "With Ack"
+        case .withoutResponse: return "No Ack"
+        }
+    }
+
+    public var description: String {
+        switch self {
+        case .automatic: return "Auto (With Ack + Fallback)"
+        case .withResponse: return "Write With Response"
+        case .withoutResponse: return "Write Without Response"
+        }
+    }
+}
+
 /// High-level events emitted asynchronously by the BLE service to the session coordinator.
 public enum BluetoothServiceEvent: Sendable {
     case connectionStateChanged(ConnectionState)
@@ -15,6 +44,7 @@ public enum BluetoothServiceEvent: Sendable {
     case batteryUpdated(BudsBatteryState)
     case deviceInfoUpdated(BudsDeviceInfo)
     case inboundProtocolEvent(InboundBudsEvent)
+    case writeStatusUpdated(succeeded: Bool, detail: String)
     case logEmitted(DeviceLogEntry)
 }
 
@@ -96,6 +126,9 @@ public protocol BudsBluetoothServiceProtocol: AnyObject {
     /// When enabled, surfaces all connectable nearby and system-connected BLE devices (for renamed earbuds).
     var includeAllNearbyDevices: Bool { get set }
 
+    /// BLE GATT write strategy used for `A7A48311` settings packets.
+    var bleWriteMode: BLEWriteMode { get set }
+
     /// Starts scanning for nearby Galaxy Buds advertisements and polling system-connected peripherals.
     func startScanning()
 
@@ -117,6 +150,18 @@ public protocol BudsBluetoothServiceProtocol: AnyObject {
     /// Requests fresh reads across standard Battery (`180F`) and Device Information (`180A`) characteristics.
     func refreshTelemetry()
 
+    /// Re-queries GATT services and searches for a sibling earbud exposing `A7A473E9` when connected battery-only.
+    func retryControlPipeDiscovery()
+
     /// Writes a framed Samsung protocol command over the BLE GATT write characteristic (`A7A48311`).
     func sendFrame(_ frame: Data, description: String) throws
+}
+
+public extension BudsBluetoothServiceProtocol {
+    var bleWriteMode: BLEWriteMode {
+        get { .automatic }
+        set {}
+    }
+
+    func retryControlPipeDiscovery() {}
 }

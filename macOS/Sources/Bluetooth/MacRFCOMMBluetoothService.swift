@@ -193,17 +193,36 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
             throw BudsBluetoothError.notConnected
         }
 
+        let mtu = max(Int(channel.getMTU()), 64)
         var buffer = [UInt8](frame)
-        let status: IOReturn = buffer.withUnsafeMutableBytes { ptr in
-            guard let baseAddress = ptr.baseAddress else { return kIOReturnBadArgument }
-            return channel.writeAsync(baseAddress, length: UInt16(frame.count), refcon: nil)
+        var offset = 0
+        var lastStatus: IOReturn = kIOReturnSuccess
+
+        while offset < buffer.count {
+            guard channel.isOpen() else {
+                lastStatus = kIOReturnNotOpen
+                break
+            }
+            let chunkLen = min(mtu, buffer.count - offset)
+            let status: IOReturn = buffer.withUnsafeMutableBytes { ptr in
+                guard let baseAddress = ptr.baseAddress else { return kIOReturnBadArgument }
+                let chunkPtr = baseAddress.advanced(by: offset)
+                // writeSync blocks briefly until the Bluetooth hardware consumes the buffer,
+                // guaranteeing pointer lifetime safety (unlike writeAsync on stack arrays).
+                return channel.writeSync(chunkPtr, length: UInt16(chunkLen))
+            }
+            lastStatus = status
+            guard status == kIOReturnSuccess else { break }
+            offset += chunkLen
         }
 
-        guard status == kIOReturnSuccess else {
-            throw BudsBluetoothError.writeFailed("IOBluetooth RFCOMM write failed (IOReturn \(status))")
+        guard lastStatus == kIOReturnSuccess && offset == buffer.count else {
+            emit(.writeStatusUpdated(succeeded: false, detail: "RFCOMM write error (\(lastStatus))"))
+            throw BudsBluetoothError.writeFailed("IOBluetooth RFCOMM writeSync failed (IOReturn \(lastStatus))")
         }
 
-        log(.tx, description, hex: frame.hexDescription)
+        log(.tx, "\(description) (RFCOMM)", hex: frame.hexDescription)
+        emit(.writeStatusUpdated(succeeded: true, detail: "Sent via RFCOMM (\(description))"))
     }
 
     // MARK: - Paired Device Discovery
@@ -282,7 +301,7 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
 
     private func hasSamsungRFCOMMServiceRecord(_ device: IOBluetoothDevice) -> Bool {
         for uuidStr in [GalaxyBudsUUIDs.samsungRFCOMMNewUUIDString, GalaxyBudsUUIDs.samsungRFCOMMSmepUUIDString] {
-            if let sdpUUID = makeSDPUUID(uuidStr), device.getServiceRecord(for: sdpUUID) != nil {
+            if let sdpUUID = Self.makeSDPUUID(uuidStr), device.getServiceRecord(for: sdpUUID) != nil {
                 return true
             }
         }
@@ -290,6 +309,8 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
     }
 
     // MARK: - RFCOMM Channel Lifecycle
+
+    private static let rfcommConnectQueue = DispatchQueue(label: "com.galaxybudscontrol.mac.rfcomm.connect", qos: .userInitiated)
 
     private func openRFCOMM(to device: IOBluetoothDevice, id: UUID, isAutoReconnect: Bool) {
         if let existingChannel = rfcommChannel {
@@ -321,67 +342,138 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
         emit(.deviceInfoUpdated(deviceInfo))
 
         currentConnectionState = isAutoReconnect ? .reconnecting : .connecting
-        log(.bluetooth, "Querying Samsung RFCOMM/SPP services on \(deviceInfo.name) (\(device.addressString ?? "Unknown"))")
+        let deviceNameForLog = deviceInfo.name
+        let addressForLog = device.addressString ?? "Unknown"
+        log(.bluetooth, "Opening macOS Classic RFCOMM/SPP link to \(deviceNameForLog) (\(addressForLog))")
 
-        // Resolve channel ID cleanly across Samsung's ordered SPP UUIDs.
         let orderedUUIDs = preferredRFCOMMUUIDs(for: detectedModel)
-        var resolvedChannelID: BluetoothRFCOMMChannelID?
-        var resolvedUUIDString: String?
+        let deviceBox = RFCOMMSendableBox(device)
+        let delegateBox = RFCOMMSendableBox(self)
 
-        for uuidStr in orderedUUIDs {
-            if let channelID = lookupRFCOMMChannelID(on: device, uuidString: uuidStr) {
-                resolvedChannelID = channelID
-                resolvedUUIDString = uuidStr
-                break
+        // Perform blocking IOBluetooth baseband connect, awaited SDP query (macOS Ventura+ fix),
+        // and openRFCOMMChannelSync off the MainActor so the SwiftUI interface stays fluid.
+        Self.rfcommConnectQueue.async {
+            let dev = deviceBox.value
+            let delegateObj = delegateBox.value
+
+            // 1. Ensure baseband connection is established before SDP query (required on macOS Ventura+).
+            if !dev.isConnected() {
+                let connStatus = dev.openConnection()
+                if connStatus != kIOReturnSuccess {
+                    Task { @MainActor [weak self] in
+                        self?.handleRFCOMMConnectFailure(
+                            expectedID: id,
+                            reason: "Could not open Bluetooth baseband connection to \(deviceNameForLog) (IOReturn \(connStatus)). Keep earbuds awake and connected in macOS Bluetooth Settings."
+                        )
+                    }
+                    return
+                }
             }
-        }
 
-        // If SDP cache was cold, perform an on-demand SDP query once and retry lookup.
-        if resolvedChannelID == nil {
-            log(.bluetooth, "SDP cache cold — running SDP query on \(deviceInfo.name)")
-            _ = device.performSDPQuery(nil)
+            // 2. Run SDP query with delegate completion wait (up to 1.5s) — passing nil returns before records populate.
+            let sdpHelper = MacSDPQueryHelper()
+            let sdpStatus = dev.performSDPQuery(sdpHelper)
+            if sdpStatus == kIOReturnSuccess {
+                _ = sdpHelper.semaphore.wait(timeout: .now() + 1.5)
+            }
+
+            // 3. Resolve Samsung SPP channel ID across ordered UUIDs.
+            var resolvedChannelID: BluetoothRFCOMMChannelID?
+            var resolvedUUIDString: String?
             for uuidStr in orderedUUIDs {
-                if let channelID = lookupRFCOMMChannelID(on: device, uuidString: uuidStr) {
+                if let channelID = Self.lookupRFCOMMChannelID(on: dev, uuidString: uuidStr) {
                     resolvedChannelID = channelID
                     resolvedUUIDString = uuidStr
                     break
                 }
             }
-        }
 
-        guard let channelID = resolvedChannelID else {
-            isConnecting = false
-            activeDevice = nil
-            activeDeviceID = nil
-            let reason = "Could not find a Samsung RFCOMM/SPP channel on \(deviceInfo.name). Make sure your earbuds are connected in macOS System Settings → Bluetooth with the case open or worn."
-            log(.error, reason)
-            currentConnectionState = .failed(reason)
+            guard let channelID = resolvedChannelID else {
+                Task { @MainActor [weak self] in
+                    self?.handleRFCOMMConnectFailure(
+                        expectedID: id,
+                        reason: "Could not find a Samsung RFCOMM/SPP service on \(deviceNameForLog). Make sure your earbuds are connected in macOS System Settings → Bluetooth with the case open or worn."
+                    )
+                }
+                return
+            }
+
+            // 4. Open RFCOMM channel synchronously and poll isOpen() up to 1.5s
+            //    (works around macOS Ventura/Sonoma/Sequoia bug where openRFCOMMChannelSync returns kIOReturnError even when open).
+            var openedChannel: IOBluetoothRFCOMMChannel?
+            let openResult = dev.openRFCOMMChannelSync(
+                &openedChannel,
+                withChannelID: channelID,
+                delegate: delegateObj
+            )
+
+            guard let channel = openedChannel else {
+                Task { @MainActor [weak self] in
+                    self?.handleRFCOMMConnectFailure(
+                        expectedID: id,
+                        reason: "macOS RFCOMM open failed on channel \(channelID) (IOReturn \(openResult)). Ensure no other Buds app holds the SPP channel."
+                    )
+                }
+                return
+            }
+
+            var pollAttempts = 0
+            while !channel.isOpen() && pollAttempts < 15 {
+                Thread.sleep(forTimeInterval: 0.1)
+                pollAttempts += 1
+            }
+
+            guard channel.isOpen() else {
+                channel.setDelegate(nil)
+                channel.close()
+                Task { @MainActor [weak self] in
+                    self?.handleRFCOMMConnectFailure(
+                        expectedID: id,
+                        reason: "macOS RFCOMM channel \(channelID) did not open within 1.5s (IOReturn \(openResult)). Reboot earbuds in case and retry."
+                    )
+                }
+                return
+            }
+
+            let channelBox = RFCOMMSendableBox(channel)
+            let uuidLabel = resolvedUUIDString ?? "RFCOMM-SPP"
+            Task { @MainActor [weak self] in
+                self?.handleRFCOMMChannelReady(
+                    expectedID: id,
+                    channel: channelBox.value,
+                    channelID: channelID,
+                    serviceUUID: uuidLabel
+                )
+            }
+        }
+    }
+
+    private func handleRFCOMMConnectFailure(expectedID: UUID, reason: String) {
+        guard pendingConnectID == expectedID else { return }
+        isConnecting = false
+        pendingConnectID = nil
+        activeDevice = nil
+        activeDeviceID = nil
+        log(.error, reason)
+        currentConnectionState = .failed(reason)
+    }
+
+    private func handleRFCOMMChannelReady(
+        expectedID: UUID,
+        channel: IOBluetoothRFCOMMChannel,
+        channelID: BluetoothRFCOMMChannelID,
+        serviceUUID: String
+    ) {
+        guard pendingConnectID == expectedID else {
+            channel.setDelegate(nil)
+            channel.close()
             return
         }
-
-        log(.bluetooth, "Opening RFCOMM channel \(channelID) (UUID \(resolvedUUIDString ?? "SPP"))")
-        currentConnectionState = .discoveringServices
-
-        var openedChannel: IOBluetoothRFCOMMChannel?
-        let openResult = device.openRFCOMMChannelAsync(
-            &openedChannel,
-            withChannelID: channelID,
-            delegate: self
-        )
-
-        if openResult != kIOReturnSuccess || openedChannel == nil {
-            isConnecting = false
-            activeDevice = nil
-            activeDeviceID = nil
-            let reason = "macOS RFCOMM open failed (IOReturn \(openResult)). Ensure earbuds are awake and connected in macOS Bluetooth Settings."
-            log(.error, reason)
-            currentConnectionState = .failed(reason)
-            return
-        }
-
-        rfcommChannel = openedChannel
-        deviceInfo.discoveredServiceUUIDs = [resolvedUUIDString ?? "RFCOMM-SPP", "RFCOMM Ch.\(channelID)"]
+        rfcommChannel = channel
+        deviceInfo.discoveredServiceUUIDs = [serviceUUID, "RFCOMM Ch.\(channelID)"]
         emit(.deviceInfoUpdated(deviceInfo))
+        log(.bluetooth, "Opened RFCOMM channel \(channelID) (UUID \(serviceUUID))")
+        handleChannelOpenComplete(status: kIOReturnSuccess)
     }
 
     private func preferredRFCOMMUUIDs(for model: GalaxyBudsModel) -> [String] {
@@ -396,7 +488,7 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
         return GalaxyBudsUUIDs.rfcommServiceUUIDStrings
     }
 
-    private func lookupRFCOMMChannelID(on device: IOBluetoothDevice, uuidString: String) -> BluetoothRFCOMMChannelID? {
+    private nonisolated static func lookupRFCOMMChannelID(on device: IOBluetoothDevice, uuidString: String) -> BluetoothRFCOMMChannelID? {
         guard let sdpUUID = makeSDPUUID(uuidString),
               let record = device.getServiceRecord(for: sdpUUID) else {
             return nil
@@ -408,7 +500,7 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
         return nil
     }
 
-    private func makeSDPUUID(_ uuidString: String) -> IOBluetoothSDPUUID? {
+    private nonisolated static func makeSDPUUID(_ uuidString: String) -> IOBluetoothSDPUUID? {
         guard let uuid = UUID(uuidString: uuidString) else { return nil }
         let u = uuid.uuid
         let bytes: [UInt8] = [
@@ -424,6 +516,7 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
     // MARK: - Inbound RFCOMM Handling
 
     private func handleChannelOpenComplete(status: IOReturn) {
+        guard currentConnectionState != .connected else { return }
         isConnecting = false
         guard status == kIOReturnSuccess else {
             rfcommChannel?.setDelegate(nil)
@@ -440,7 +533,7 @@ public final class MacRFCOMMBluetoothService: NSObject, BudsBluetoothServiceProt
         pollingTask = nil
 
         deviceInfo.hasSamsungControlPipe = true
-        deviceInfo.maxWriteLength = Int(rfcommChannel?.getMTU() ?? 512)
+        deviceInfo.maxWriteLength = max(Int(rfcommChannel?.getMTU() ?? 512), 64)
         emit(.deviceInfoUpdated(deviceInfo))
 
         currentConnectionState = .connected
@@ -615,5 +708,24 @@ extension MacRFCOMMBluetoothService: IOBluetoothRFCOMMChannelDelegate {
         Task { @MainActor [weak self] in
             self?.handleChannelClosed()
         }
+    }
+}
+
+// MARK: - Swift 6 IOBluetooth Concurrency Helpers
+
+private final class RFCOMMSendableBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) {
+        self.value = value
+    }
+}
+
+/// Receives `IOBluetoothDevice`'s asynchronous `sdpQueryComplete:status:` callback
+/// on macOS Ventura / Sonoma / Sequoia and signals a semaphore.
+private final class MacSDPQueryHelper: NSObject, @unchecked Sendable {
+    let semaphore = DispatchSemaphore(value: 0)
+
+    @objc func sdpQueryComplete(_ device: IOBluetoothDevice!, status: IOReturn) {
+        semaphore.signal()
     }
 }

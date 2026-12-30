@@ -38,6 +38,11 @@ public final class MacHybridBluetoothService: BudsBluetoothServiceProtocol {
         }
     }
 
+    public var bleWriteMode: BLEWriteMode {
+        get { ble.bleWriteMode }
+        set { ble.bleWriteMode = newValue }
+    }
+
     private let rfcomm: MacRFCOMMBluetoothService
     private let ble: CoreBluetoothService
     private var activeTransport: ActiveTransport = .none
@@ -127,6 +132,16 @@ public final class MacHybridBluetoothService: BudsBluetoothServiceProtocol {
         }
     }
 
+    public func retryControlPipeDiscovery() {
+        switch activeTransport {
+        case .ble:
+            ble.retryControlPipeDiscovery()
+        case .rfcomm, .none:
+            rfcomm.startScanning()
+            ble.retryControlPipeDiscovery()
+        }
+    }
+
     public func sendFrame(_ frame: Data, description: String) throws {
         switch activeTransport {
         case .rfcomm:
@@ -191,7 +206,7 @@ public final class MacHybridBluetoothService: BudsBluetoothServiceProtocol {
                 eventContinuation.yield(event)
             }
 
-        case .rssiUpdated, .deviceInfoUpdated, .inboundProtocolEvent:
+        case .rssiUpdated, .deviceInfoUpdated, .inboundProtocolEvent, .writeStatusUpdated:
             if activeTransport == source || activeTransport == .none {
                 eventContinuation.yield(event)
             }

@@ -71,7 +71,6 @@ public struct EqualizerSectionView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(MonochromeRowButtonStyle())
-                .disabled(!session.canSendCommands)
 
                 if preset != presets.last {
                     HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)

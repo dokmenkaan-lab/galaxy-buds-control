@@ -10,7 +10,7 @@
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <AssemblyName>GalaxyBudsControl</AssemblyName>
     <RootNamespace>GalaxyBudsControl.App</RootNamespace>
-    <Version>2.3.0</Version>
+    <Version>2.4.0</Version>
     <Product>Galaxy Buds Control</Product>
     <Company>dokmenkaan-lab</Company>
     <Description>Minimalist pure White and pure Black Bluetooth RFCOMM &amp; BLE controller for Samsung Galaxy Buds 2, 3, 4, FE, Core, and Pro.</Description>

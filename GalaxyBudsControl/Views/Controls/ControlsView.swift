@@ -39,6 +39,18 @@ public struct ControlsView: View {
                     protocolLimitationBanner
                         .padding(.horizontal, LayoutMetrics.horizontalPadding)
                         .padding(.bottom, 24)
+                } else if let feedback = session.lastErrorMessage ?? session.lastWriteFeedback {
+                    HStack(spacing: 8) {
+                        Image(systemName: session.lastErrorMessage != nil ? "exclamationmark.circle" : "checkmark.circle")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(palette.primary)
+                        Text(feedback)
+                            .font(.system(size: 13))
+                            .foregroundStyle(palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, LayoutMetrics.horizontalPadding)
+                    .padding(.bottom, 18)
                 }
 
                 // 1. ANC & Noise Control Selector
@@ -113,9 +125,26 @@ public struct ControlsView: View {
     }
 
     private var protocolLimitationBanner: some View {
-        Text("This BLE connection did not expose the Samsung control service (A7A473E9). Standard battery and firmware readouts remain active.")
+        VStack(alignment: .leading, spacing: 12) {
+            Text(
+                session.lastErrorMessage
+                    ?? "This Bluetooth handle did not expose the Samsung BLE control service (A7A473E9). Standard battery and firmware readouts remain active."
+            )
             .font(.system(size: 14))
             .foregroundStyle(palette.secondary)
+
+            HStack(spacing: 10) {
+                Button("Retry Control Pipe") {
+                    session.retryControlPipe()
+                }
+                .buttonStyle(MonochromePrimaryButtonStyle())
+
+                Button("Switch Device") {
+                    session.presentConnectionSheet()
+                }
+                .buttonStyle(MonochromeSecondaryButtonStyle())
+            }
+        }
     }
 
     // MARK: - 1. ANC Selector
@@ -144,7 +173,6 @@ public struct ControlsView: View {
                     session.setListeningMode(mode)
                 }
             )
-            .disabled(!session.canSendCommands)
             .padding(.horizontal, LayoutMetrics.horizontalPadding)
             .padding(.bottom, 16)
 
