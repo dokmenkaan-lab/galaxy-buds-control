@@ -9,8 +9,8 @@ import Foundation
 
 /// Strategy for writing Samsung `FD ... DD` command frames over BLE GATT characteristic `A7A48311`.
 public enum BLEWriteMode: String, CaseIterable, Codable, Sendable, Identifiable {
-    /// Hardware-verified default: prefers `.withResponse` when advertised by `A7A48311` (for ATT delivery
-    /// confirmation) and automatically falls back to `.withoutResponse` if an ATT error is returned.
+    /// Hardware-verified default for Buds2 Pro / Buds3 Pro / Buds4 Pro: enables `A7A48322` CCCD
+    /// and prefers paced `.withoutResponse` (`canSendWriteWithoutResponse`), falling back to `.withResponse`.
     case automatic
     /// Forces GATT Write With Response (`.withResponse`) when supported.
     case withResponse
@@ -29,7 +29,7 @@ public enum BLEWriteMode: String, CaseIterable, Codable, Sendable, Identifiable 
 
     public var description: String {
         switch self {
-        case .automatic: return "Auto (With Ack + Fallback)"
+        case .automatic: return "Auto (Paced No Ack)"
         case .withResponse: return "Write With Response"
         case .withoutResponse: return "Write Without Response"
         }
@@ -153,6 +153,9 @@ public protocol BudsBluetoothServiceProtocol: AnyObject {
     /// Re-queries GATT services and searches for a sibling earbud exposing `A7A473E9` when connected battery-only.
     func retryControlPipeDiscovery()
 
+    /// Dispatches a multi-variant hardware compatibility probe across active Samsung BLE pipes (`A7A4` & `8FE1`).
+    func runProtocolProbe()
+
     /// Writes a framed Samsung protocol command over the BLE GATT write characteristic (`A7A48311`).
     func sendFrame(_ frame: Data, description: String) throws
 }
@@ -164,4 +167,5 @@ public extension BudsBluetoothServiceProtocol {
     }
 
     func retryControlPipeDiscovery() {}
+    func runProtocolProbe() {}
 }

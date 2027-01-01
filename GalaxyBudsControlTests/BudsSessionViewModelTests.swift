@@ -317,6 +317,65 @@ final class BudsSessionViewModelTests: XCTestCase {
 
         vm.stop()
     }
+
+    @MainActor
+    func testProtocolProbeSMEPAndModelOverridePreservation() async throws {
+        let bluetooth = FakeBluetoothService()
+        let store = InMemorySettingsStore()
+        let notifications = RecordingNotificationService()
+        let haptics = NoOpHaptics()
+
+        let vm = BudsSessionViewModel(
+            bluetoothService: bluetooth,
+            settingsStore: store,
+            notificationService: notifications,
+            haptics: haptics
+        )
+        let diagnostics = DeviceDiagnosticsViewModel(session: vm)
+        vm.start()
+
+        let id = UUID()
+        bluetooth.emit(.deviceInfoUpdated(BudsDeviceInfo(
+            peripheralID: id,
+            model: .buds2Pro,
+            name: "Galaxy Buds2 Pro",
+            firmwareVersion: "R510XXU0AZD1",
+            hasSamsungControlPipe: true,
+            hasSecondarySamsungPipe: true,
+            isControlPipeNotifying: true,
+            activeControlHandleCount: 2
+        )))
+        bluetooth.emit(.connectionStateChanged(.connected))
+        try await Task.sleep(for: .milliseconds(80))
+
+        // Trigger hardware protocol probe
+        vm.runProtocolProbe()
+        XCTAssertEqual(bluetooth.runProtocolProbeCalls, 1)
+
+        // Verify diagnostic report includes CCCD, handle count, and 8FE1 pipe
+        let report = diagnostics.buildDiagnosticReport()
+        XCTAssertTrue(report.contains("BES Notify CCCD (A7A48322): Subscribed"))
+        XCTAssertTrue(report.contains("Active Control Handles: 2 earbud(s)"))
+        XCTAssertTrue(report.contains("Secondary Samsung Pipe (8FE1): Present"))
+
+        // Verify manual model override survives subsequent DIS updates for the same peripheral
+        vm.selectModelOverride(.buds3Pro)
+        bluetooth.emit(.deviceInfoUpdated(BudsDeviceInfo(
+            peripheralID: id,
+            model: .buds2Pro,
+            name: "Galaxy Buds2 Pro",
+            firmwareVersion: "R510XXU0AZD1",
+            hasSamsungControlPipe: true
+        )))
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(vm.activeModel, .buds3Pro)
+
+        // Verify SMEP FC...CC alternate ANC frame preserves length + CRC bytes
+        let smepANC = SamsungPacketCodec.encodeAlternateSMEP(messageID: .noiseControls, payload: [ListeningMode.anc.rawValue])
+        XCTAssertEqual(smepANC.hexDescription, "FC 04 00 78 01 D1 91 CC")
+
+        vm.stop()
+    }
 }
 
 // MARK: - Protocol Test Doubles
@@ -329,6 +388,7 @@ private final class FakeBluetoothService: BudsBluetoothServiceProtocol {
     var includeAllNearbyDevices: Bool = false
     var bleWriteMode: BLEWriteMode = .automatic
     var retryControlPipeCalls: Int = 0
+    var runProtocolProbeCalls: Int = 0
     var sentFrames: [(Data, String)] = []
 
     init() {
@@ -353,6 +413,10 @@ private final class FakeBluetoothService: BudsBluetoothServiceProtocol {
     func refreshTelemetry() {}
     func retryControlPipeDiscovery() {
         retryControlPipeCalls += 1
+    }
+
+    func runProtocolProbe() {
+        runProtocolProbeCalls += 1
     }
 
     func sendFrame(_ frame: Data, description: String) throws {

@@ -142,6 +142,12 @@ public final class MacHybridBluetoothService: BudsBluetoothServiceProtocol {
         }
     }
 
+    public func runProtocolProbe() {
+        if activeTransport == .ble || activeTransport == .none {
+            ble.runProtocolProbe()
+        }
+    }
+
     public func sendFrame(_ frame: Data, description: String) throws {
         switch activeTransport {
         case .rfcomm:

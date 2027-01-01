@@ -23,8 +23,11 @@ import OSLog
 /// - Never calls `connect()` on non-connectable Samsung `0x0075` battery beacons (`isConnectable == false`);
 ///   instead harvests live Left/Right/Case battery from `0x0075` broadcasts while connecting to the
 ///   real system-paired GATT peripheral exposing `A7A473E9`.
-/// - Avoids writing CCCD on `A7A48322` or blasting unsolicited `0x63` status frames on connect
-///   (known to drop the LE link on BES firmware).
+/// - Enables `A7A48322` CCCD notifications (`setNotifyValue(true)`) so BES `app_datapath_server`
+///   activates its session and triggers LE authentication, while avoiding link-dropping `0x60` writes.
+/// - Connects simultaneously to both Left and Right `A7A473E9` earbud handles (Coordinated Set `1846`)
+///   and paces `.withoutResponse` frames via `canSendWriteWithoutResponse` / `peripheralIsReady`.
+/// - Discovers the secondary Buds2 Pro Samsung service (`8FE1` / `8FCC` / `8FCB`) for fallback and diagnostics.
 /// - Strictly Swift 6 concurrency-safe via `DispatchQueue.main` + `MainActor.assumeIsolated`.
 @MainActor
 public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol {
@@ -69,8 +72,26 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     private var discoveredDevices: [UUID: DiscoveredBudsDevice] = [:]
     private var rememberedPeripheralIDs: [UUID] = []
 
-    // Samsung GATT Pipe
+    // Samsung GATT Pipe (Primary + Optional Sibling Earbud Mirror + Secondary 8FE1 Pipe)
     private var writeCharacteristic: CBCharacteristic?
+    private var notifyCharacteristic: CBCharacteristic?
+    private var secondaryWriteCharacteristic: CBCharacteristic?
+    private var secondaryNotifyCharacteristic: CBCharacteristic?
+
+    private var siblingControlPeripheral: CBPeripheral?
+    private var siblingWriteCharacteristic: CBCharacteristic?
+    private var siblingNotifyCharacteristic: CBCharacteristic?
+    private var siblingSecondaryWriteCharacteristic: CBCharacteristic?
+
+    private struct PendingNoRspWrite {
+        let peripheralID: UUID
+        let characteristic: CBCharacteristic
+        let data: Data
+        let description: String
+    }
+    private var pendingNoRspWrites: [PendingNoRspWrite] = []
+    private var probeTask: Task<Void, Never>?
+
     private var autoFallbackToWithoutResponse = false
     private var lastPendingWriteFrame: Data?
     private var lastPendingWriteDescription: String?
@@ -263,9 +284,13 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
     public func disconnect() {
         allowAutoConnect = false
+        probeTask?.cancel()
+        probeTask = nil
         stopBackgroundTasks()
         cancelServiceDiscoveryWatchdog()
         cancelAlternates()
+        disconnectSiblingControlPeripheral()
+        pendingNoRspWrites.removeAll()
         pendingAutoReconnectIDs = []
         pendingConnectID = nil
         restartAfterCancellationID = nil
@@ -306,12 +331,16 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
     public func retryControlPipeDiscovery() {
         guard centralManager.state == .poweredOn else { return }
-        log(.bluetooth, "Retrying Samsung A7A473E9 control pipe discovery…")
+        log(.bluetooth, "Retrying Samsung A7A473E9 / 8FE1 control pipe discovery…")
         if let sibling = findBetterControlPipeSibling(excluding: activePeripheral?.identifier) {
-            log(.bluetooth, "Switching to sibling peripheral \(peripheralTag(sibling)) for A7A473E9 control pipe")
-            nonControlPipeIDs.remove(sibling.identifier)
-            initiateConnect(to: sibling, isAutoReconnect: false)
-            return
+            if writeCharacteristic == nil {
+                log(.bluetooth, "Switching to sibling peripheral \(peripheralTag(sibling)) for A7A473E9 control pipe")
+                nonControlPipeIDs.remove(sibling.identifier)
+                initiateConnect(to: sibling, isAutoReconnect: false)
+                return
+            } else {
+                attachSiblingControlPeripheral(sibling)
+            }
         }
         if let peripheral = activePeripheral, peripheral.state == .connected {
             didFallbackDiscoverAllServices = true
@@ -322,6 +351,85 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         startMaintenanceLoop()
     }
 
+    public func runProtocolProbe() {
+        guard centralManager.state == .poweredOn,
+              let peripheral = activePeripheral,
+              peripheral.state == .connected else {
+            emit(.writeStatusUpdated(succeeded: false, detail: "Connect earbuds first before probing"))
+            return
+        }
+
+        probeTask?.cancel()
+        log(.bluetooth, "Starting multi-pipe Buds2 Pro / LE Audio hardware probe…")
+
+        // Ensure A7A48322 & 8FCB notifications (CCCD) are enabled to activate BES datapath_server.
+        if let notifyChar = notifyCharacteristic,
+           (notifyChar.properties.contains(.notify) || notifyChar.properties.contains(.indicate)),
+           !notifyChar.isNotifying {
+            peripheral.setNotifyValue(true, for: notifyChar)
+            log(.bluetooth, "Probe: enabling A7A48322 CCCD notifications")
+        }
+        if let secNotify = secondaryNotifyCharacteristic,
+           (secNotify.properties.contains(.notify) || secNotify.properties.contains(.indicate)),
+           !secNotify.isNotifying {
+            peripheral.setNotifyValue(true, for: secNotify)
+            log(.bluetooth, "Probe: enabling 8FCB CCCD notifications")
+        }
+
+        // Also attach the sibling earbud if present so both Left & Right receive every probe frame.
+        connectSiblingControlEarbudIfAvailable()
+
+        let handshakeFD = Buds2ProCommandBuilder.managerInfo()
+        let ancFD = Buds2ProCommandBuilder.setListeningMode(.anc)
+        let ancFC = SamsungPacketCodec.encodeAlternateSMEP(messageID: .noiseControls, payload: [ListeningMode.anc.rawValue])
+
+        probeTask = Task { [weak self] in
+            guard let self else { return }
+            self.dispatchProbeFrame(handshakeFD, label: "Probe 1/4: 0x88 Handshake (A7A4 noRsp)", forceType: .withoutResponse, useSecondaryPipe: false)
+            try? await Task.sleep(for: .milliseconds(160))
+            guard !Task.isCancelled else { return }
+            self.dispatchProbeFrame(ancFD, label: "Probe 2/4: ANC On FD (A7A4 noRsp)", forceType: .withoutResponse, useSecondaryPipe: false)
+            try? await Task.sleep(for: .milliseconds(220))
+            guard !Task.isCancelled else { return }
+            self.dispatchProbeFrame(ancFD, label: "Probe 3/4: ANC On FD (A7A4 withRsp)", forceType: .withResponse, useSecondaryPipe: false)
+            if self.secondaryWriteCharacteristic != nil || self.siblingSecondaryWriteCharacteristic != nil {
+                try? await Task.sleep(for: .milliseconds(220))
+                guard !Task.isCancelled else { return }
+                self.dispatchProbeFrame(ancFD, label: "Probe 4a: ANC On FD (8FE1/8FCC)", forceType: .withoutResponse, useSecondaryPipe: true)
+                try? await Task.sleep(for: .milliseconds(160))
+                guard !Task.isCancelled else { return }
+                self.dispatchProbeFrame(ancFC, label: "Probe 4b: ANC On FC SMEP (8FE1/8FCC)", forceType: .withoutResponse, useSecondaryPipe: true)
+            }
+            self.emit(.writeStatusUpdated(succeeded: true, detail: "Probe finished — check logs or buds reaction"))
+        }
+    }
+
+    private func dispatchProbeFrame(
+        _ frame: Data,
+        label: String,
+        forceType: CBCharacteristicWriteType,
+        useSecondaryPipe: Bool
+    ) {
+        guard let peripheral = activePeripheral, peripheral.state == .connected else { return }
+        var sentCount = 0
+
+        if let char = useSecondaryPipe ? secondaryWriteCharacteristic : writeCharacteristic {
+            let effectiveType = effectiveWriteType(requested: forceType, for: char)
+            writeChunks(frame, to: char, on: peripheral, type: effectiveType, description: label)
+            sentCount += 1
+        }
+        if let sibling = siblingControlPeripheral,
+           sibling.state == .connected,
+           let sibChar = useSecondaryPipe ? siblingSecondaryWriteCharacteristic : siblingWriteCharacteristic {
+            let effectiveType = effectiveWriteType(requested: forceType, for: sibChar)
+            writeChunks(frame, to: sibChar, on: sibling, type: effectiveType, description: label)
+            sentCount += 1
+        }
+        if sentCount > 0 {
+            log(.tx, "\(label) (\(sentCount) bud\(sentCount == 1 ? "" : "s"))", hex: frame.hexDescription)
+        }
+    }
+
     public func sendFrame(_ frame: Data, description: String) throws {
         guard centralManager.state == .poweredOn else {
             throw BudsBluetoothError.bluetoothUnavailable
@@ -329,20 +437,32 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         guard let peripheral = activePeripheral, peripheral.state == .connected else {
             throw BudsBluetoothError.notConnected
         }
-        guard let writeChar = writeCharacteristic else {
+        guard let primaryWriteChar = writeCharacteristic ?? secondaryWriteCharacteristic else {
             throw BudsBluetoothError.controlCharacteristicUnavailable
         }
 
-        let writeType = resolvedWriteType(for: writeChar)
+        let primaryWriteType = resolvedWriteType(for: primaryWriteChar)
         lastPendingWriteFrame = frame
         lastPendingWriteDescription = description
 
-        writeChunks(frame, to: writeChar, on: peripheral, type: writeType)
+        writeChunks(frame, to: primaryWriteChar, on: peripheral, type: primaryWriteType, description: description)
+        var targetCount = 1
 
-        let modeTag = writeType == .withoutResponse ? "noRsp" : "withRsp"
-        log(.tx, "\(description) (\(modeTag))", hex: frame.hexDescription)
-        if writeType == .withoutResponse {
-            emit(.writeStatusUpdated(succeeded: true, detail: "Sent (\(description))"))
+        // Mirror every command to the connected sibling earbud (Left + Right Coordinated Set 1846)
+        // so whichever earbud is currently Primary/Master immediately executes the setting!
+        if let sibling = siblingControlPeripheral,
+           sibling.state == .connected,
+           let siblingChar = siblingWriteCharacteristic ?? siblingSecondaryWriteCharacteristic {
+            let siblingType = resolvedWriteType(for: siblingChar)
+            writeChunks(frame, to: siblingChar, on: sibling, type: siblingType, description: description)
+            targetCount += 1
+        }
+
+        let modeTag = primaryWriteType == .withoutResponse ? "noRsp" : "withRsp"
+        let budTag = targetCount > 1 ? "\(targetCount) buds" : "1 bud"
+        log(.tx, "\(description) (\(modeTag), \(budTag))", hex: frame.hexDescription)
+        if primaryWriteType == .withoutResponse {
+            emit(.writeStatusUpdated(succeeded: true, detail: "Sent (\(description) · \(budTag))"))
         }
     }
 
@@ -359,10 +479,24 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             if autoFallbackToWithoutResponse && canWithoutResponse {
                 return .withoutResponse
             }
-            // Hardware-verified on Buds2 Pro, Buds3 Pro, Buds4 Pro & Buds Core (Pinna):
-            // prefer `.withResponse` when advertised by A7A48311 so iOS confirms ATT delivery;
-            // if an ATT write error ever occurs, didWriteValueFor automatically latches `.withoutResponse`.
-            return canWithResponse ? .withResponse : .withoutResponse
+            // Hardware-verified across Buds2 Pro (SM-R510 fw AZD1), Buds3 Pro, and Buds4 Pro:
+            // once A7A48322 CCCD is enabled, BES datapath executes paced `.withoutResponse` commands
+            // cleanly without ATT round-trip stalls (falls back to `.withResponse` if `.withoutResponse` isn't advertised).
+            return canWithoutResponse ? .withoutResponse : .withResponse
+        }
+    }
+
+    private func effectiveWriteType(
+        requested: CBCharacteristicWriteType,
+        for writeChar: CBCharacteristic
+    ) -> CBCharacteristicWriteType {
+        switch requested {
+        case .withResponse:
+            return writeChar.properties.contains(.write) ? .withResponse : .withoutResponse
+        case .withoutResponse:
+            return writeChar.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
+        @unknown default:
+            return resolvedWriteType(for: writeChar)
         }
     }
 
@@ -370,15 +504,45 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         _ frame: Data,
         to writeChar: CBCharacteristic,
         on peripheral: CBPeripheral,
-        type writeType: CBCharacteristicWriteType
+        type writeType: CBCharacteristicWriteType,
+        description: String
     ) {
         let maxChunkSize = max(peripheral.maximumWriteValueLength(for: writeType), 20)
         var offset = 0
         while offset < frame.count {
             let end = min(offset + maxChunkSize, frame.count)
             let chunk = frame.subdata(in: offset..<end)
-            peripheral.writeValue(chunk, for: writeChar, type: writeType)
+            if writeType == .withoutResponse {
+                let hasQueuedForPeripheral = pendingNoRspWrites.contains { $0.peripheralID == peripheral.identifier }
+                if !hasQueuedForPeripheral && peripheral.canSendWriteWithoutResponse {
+                    peripheral.writeValue(chunk, for: writeChar, type: .withoutResponse)
+                } else {
+                    if pendingNoRspWrites.count >= 24 {
+                        pendingNoRspWrites.removeFirst()
+                    }
+                    pendingNoRspWrites.append(
+                        PendingNoRspWrite(
+                            peripheralID: peripheral.identifier,
+                            characteristic: writeChar,
+                            data: chunk,
+                            description: description
+                        )
+                    )
+                    log(.bluetooth, "Queued noRsp write until CoreBluetooth TX ready (\(peripheralTag(peripheral)))")
+                }
+            } else {
+                peripheral.writeValue(chunk, for: writeChar, type: .withResponse)
+            }
             offset = end
+        }
+    }
+
+    private func flushPendingNoRspWrites(for peripheral: CBPeripheral) {
+        guard peripheral.state == .connected else { return }
+        while peripheral.canSendWriteWithoutResponse,
+              let idx = pendingNoRspWrites.firstIndex(where: { $0.peripheralID == peripheral.identifier }) {
+            let item = pendingNoRspWrites.remove(at: idx)
+            peripheral.writeValue(item.data, for: item.characteristic, type: .withoutResponse)
         }
     }
 
@@ -404,6 +568,15 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             centralManager.cancelPeripheralConnection(old)
         }
         cancelAlternates()
+        if siblingControlPeripheral?.identifier != peripheral.identifier {
+            disconnectSiblingControlPeripheral()
+        } else {
+            // Promoting the sibling to active peripheral cleanly transfers ownership.
+            siblingControlPeripheral = nil
+            siblingWriteCharacteristic = nil
+            siblingNotifyCharacteristic = nil
+            siblingSecondaryWriteCharacteristic = nil
+        }
 
         prepareSessionState(for: peripheral)
         activePeripheral = peripheral
@@ -445,7 +618,126 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         alternatePeripherals.removeAll()
     }
 
+    private func disconnectSiblingControlPeripheral() {
+        if let sibling = siblingControlPeripheral {
+            pendingNoRspWrites.removeAll { $0.peripheralID == sibling.identifier }
+            if centralManager.state == .poweredOn && sibling.state != .disconnected {
+                centralManager.cancelPeripheralConnection(sibling)
+            }
+        }
+        siblingControlPeripheral = nil
+        siblingWriteCharacteristic = nil
+        siblingNotifyCharacteristic = nil
+        siblingSecondaryWriteCharacteristic = nil
+        updateActiveControlHandleCount()
+    }
+
+    /// Attempts to connect simultaneously to the sibling earbud of the same Galaxy Buds pair
+    /// (Coordinated Set `1846`) so commands mirror to both Left and Right regardless of Primary role.
+    private func connectSiblingControlEarbudIfAvailable() {
+        guard centralManager.state == .poweredOn,
+              let active = activePeripheral,
+              active.state == .connected,
+              siblingControlPeripheral == nil else { return }
+
+        // 1. Any other system-connected peripheral exposing Samsung A7A473E9.
+        let samsungConnected = centralManager.retrieveConnectedPeripherals(
+            withServices: GalaxyBudsUUIDs.samsungPrimaryRetrievalServices
+        )
+        if let match = samsungConnected.first(where: {
+            $0.identifier != active.identifier && !nonControlPipeIDs.contains($0.identifier)
+        }) {
+            attachSiblingControlPeripheral(match)
+            return
+        }
+
+        // 2. Remembered sibling earbud UUID from the same pair.
+        let rememberedOthers = rememberedPeripheralIDs.filter {
+            $0 != active.identifier && !nonControlPipeIDs.contains($0)
+        }
+        if !rememberedOthers.isEmpty {
+            let retrieved = centralManager.retrievePeripherals(withIdentifiers: rememberedOthers)
+            if let candidate = retrieved.first(where: { isLikelySibling($0, of: active) }) {
+                attachSiblingControlPeripheral(candidate)
+                return
+            }
+        }
+
+        // 3. Previously scanned connectable Samsung peripheral with matching name/model.
+        if let scanned = bestConnectableSamsungDevice(excluding: active.identifier),
+           !nonControlPipeIDs.contains(scanned.id),
+           let peripheral = discoveredPeripherals[scanned.id] ?? centralManager.retrievePeripherals(withIdentifiers: [scanned.id]).first,
+           isLikelySibling(peripheral, of: active) {
+            attachSiblingControlPeripheral(peripheral)
+        }
+    }
+
+    private func isLikelySibling(_ candidate: CBPeripheral, of active: CBPeripheral) -> Bool {
+        if rememberedPeripheralIDs.contains(candidate.identifier) {
+            return true
+        }
+        let activeName = (active.name ?? deviceInfo.name).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let candName = (candidate.name ?? discoveredDevices[candidate.identifier]?.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !activeName.isEmpty && !candName.isEmpty && activeName == candName {
+            return true
+        }
+        if let disc = discoveredDevices[candidate.identifier], disc.isConfirmedSamsung, disc.model == deviceInfo.model {
+            return true
+        }
+        return false
+    }
+
+    private func attachSiblingControlPeripheral(_ sibling: CBPeripheral) {
+        guard centralManager.state == .poweredOn,
+              sibling.identifier != activePeripheral?.identifier,
+              siblingControlPeripheral?.identifier != sibling.identifier else { return }
+
+        siblingControlPeripheral = sibling
+        siblingWriteCharacteristic = nil
+        siblingNotifyCharacteristic = nil
+        siblingSecondaryWriteCharacteristic = nil
+        sibling.delegate = self
+        discoveredPeripherals[sibling.identifier] = sibling
+        rememberIdentity(sibling.identifier)
+
+        if sibling.state == .connected {
+            handleSiblingConnected(sibling)
+        } else {
+            log(.bluetooth, "Connecting sibling earbud \(peripheralTag(sibling)) for dual-bud control mirror")
+            centralManager.connect(sibling, options: Self.connectOptions)
+        }
+    }
+
+    private func handleSiblingConnected(_ sibling: CBPeripheral) {
+        guard sibling.identifier == siblingControlPeripheral?.identifier else { return }
+        sibling.delegate = self
+        log(.bluetooth, "Sibling control link established with \(peripheralTag(sibling)) — discovering Samsung pipes")
+        sibling.discoverServices([
+            GalaxyBudsUUIDs.samsungControlService,
+            GalaxyBudsUUIDs.samsungSecondaryControlService
+        ])
+    }
+
+    private func updateActiveControlHandleCount() {
+        var count = 0
+        if activePeripheral?.state == .connected, (writeCharacteristic != nil || secondaryWriteCharacteristic != nil) {
+            count += 1
+        }
+        if siblingControlPeripheral?.state == .connected, (siblingWriteCharacteristic != nil || siblingSecondaryWriteCharacteristic != nil) {
+            count += 1
+        }
+        if deviceInfo.activeControlHandleCount != count {
+            deviceInfo.activeControlHandleCount = count
+            emit(.deviceInfoUpdated(deviceInfo))
+        }
+    }
+
     private func handleConnected(_ peripheral: CBPeripheral) {
+        if peripheral.identifier == siblingControlPeripheral?.identifier {
+            handleSiblingConnected(peripheral)
+            return
+        }
+
         let isAlternate = peripheral.identifier != activePeripheral?.identifier &&
             alternatePeripherals.contains { $0.identifier == peripheral.identifier }
 
@@ -465,6 +757,10 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
         // Always reset per-link GATT state on every connect/reconnect so stale handles never leak across sessions.
         writeCharacteristic = nil
+        notifyCharacteristic = nil
+        secondaryWriteCharacteristic = nil
+        secondaryNotifyCharacteristic = nil
+        pendingNoRspWrites.removeAll { $0.peripheralID == peripheral.identifier }
         autoFallbackToWithoutResponse = false
         lastPendingWriteFrame = nil
         lastPendingWriteDescription = nil
@@ -487,6 +783,9 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             deviceInfo.name = dName
         }
         deviceInfo.hasSamsungControlPipe = false
+        deviceInfo.hasSecondarySamsungPipe = false
+        deviceInfo.isControlPipeNotifying = false
+        deviceInfo.activeControlHandleCount = 0
         deviceInfo.hasBatteryService = false
         deviceInfo.hasDeviceInfoService = false
         deviceInfo.hasVolumeService = false
@@ -500,9 +799,10 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         currentConnectionState = .discoveringServices
         armServiceDiscoveryWatchdog(for: peripheral)
 
-        // Discover Samsung + standard services first (avoids touching unrelated encrypted services).
+        // Discover primary A7A473E9 + Buds2 Pro secondary 8FE1 + standard Battery/DIS/Volume services.
         peripheral.discoverServices([
             GalaxyBudsUUIDs.samsungControlService,
+            GalaxyBudsUUIDs.samsungSecondaryControlService,
             GalaxyBudsUUIDs.batteryService,
             GalaxyBudsUUIDs.deviceInformationService,
             GalaxyBudsUUIDs.volumeControlService
@@ -922,21 +1222,35 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
                 startScanning()
             }
         case .poweredOff:
+            probeTask?.cancel()
+            probeTask = nil
             stopBackgroundTasks()
             stopMaintenanceLoop()
             cancelServiceDiscoveryWatchdog()
             cancelAlternates()
+            disconnectSiblingControlPeripheral()
+            pendingNoRspWrites.removeAll()
             activePeripheral = nil
             writeCharacteristic = nil
+            notifyCharacteristic = nil
+            secondaryWriteCharacteristic = nil
+            secondaryNotifyCharacteristic = nil
             currentConnectionState = .bluetoothOff
             log(.bluetooth, "Bluetooth powered off")
         case .unauthorized:
+            probeTask?.cancel()
+            probeTask = nil
             stopBackgroundTasks()
             stopMaintenanceLoop()
             cancelServiceDiscoveryWatchdog()
             cancelAlternates()
+            disconnectSiblingControlPeripheral()
+            pendingNoRspWrites.removeAll()
             activePeripheral = nil
             writeCharacteristic = nil
+            notifyCharacteristic = nil
+            secondaryWriteCharacteristic = nil
+            secondaryNotifyCharacteristic = nil
             currentConnectionState = .unauthorized
             log(.error, "Bluetooth access unauthorized")
         case .unsupported:
@@ -961,7 +1275,8 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         hasCompletedInitialDiscovery = true
         cancelServiceDiscoveryWatchdog()
 
-        if writeCharacteristic != nil {
+        let hasControlWrite = (writeCharacteristic != nil || secondaryWriteCharacteristic != nil)
+        if hasControlWrite {
             stopMaintenanceLoop()
             if centralManager.isScanning {
                 centralManager.stopScan()
@@ -977,14 +1292,17 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         startBackgroundTasks()
         refreshRSSI()
 
-        if writeCharacteristic != nil {
+        if hasControlWrite {
             log(.bluetooth, "Samsung BLE control channel ready")
+            // Also connect the sibling earbud (Left + Right Coordinated Set 1846) if online
+            // so control commands mirror to both buds regardless of Primary/Secondary role.
+            connectSiblingControlEarbudIfAvailable()
         } else {
             log(.system, "Samsung GATT pipe (A7A473E9) not found on this peripheral; battery active while continuing to watch for control earbud.")
         }
 
         // On models without GATT 0x180F Battery Service (e.g. Buds4 Pro), grab live battery via 0x0075 scan burst.
-        if !deviceInfo.hasBatteryService && writeCharacteristic != nil {
+        if !deviceInfo.hasBatteryService && hasControlWrite {
             triggerBriefPassiveBatteryScan()
         }
     }
@@ -1080,14 +1398,22 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         }
 
         // Sibling LE Audio earbud discovery: if a connectable peripheral advertises A7A473E9 service data
-        // with the same name as our active pair, remember its UUID too!
-        if samsungServiceData != nil,
+        // with the same name as our active pair, remember its UUID and attach as dual-bud mirror!
+        if (samsungServiceData != nil || advertisesSamsungService),
            let localName, !localName.isEmpty,
            localName == deviceInfo.name,
-           !rememberedPeripheralIDs.contains(peripheral.identifier) {
-            log(.bluetooth, "Learned sibling earbud identity \(peripheralTag(peripheral))")
-            rememberIdentity(peripheral.identifier)
-            watchConnectionEvents()
+           peripheral.identifier != activePeripheral?.identifier {
+            if !rememberedPeripheralIDs.contains(peripheral.identifier) {
+                log(.bluetooth, "Learned sibling earbud identity \(peripheralTag(peripheral))")
+                rememberIdentity(peripheral.identifier)
+                watchConnectionEvents()
+            }
+            if currentConnectionState.isConnected,
+               writeCharacteristic != nil,
+               siblingControlPeripheral == nil,
+               !nonControlPipeIDs.contains(peripheral.identifier) {
+                attachSiblingControlPeripheral(peripheral)
+            }
         }
 
         // If we are currently stuck on a Battery-only handle (missing A7A473E9) and a connectable peripheral
@@ -1191,6 +1517,19 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     }
 
     private func handleServicesDiscovered(_ peripheral: CBPeripheral, error: Error?) {
+        if peripheral.identifier == siblingControlPeripheral?.identifier {
+            guard error == nil else {
+                log(.bluetooth, "Sibling service discovery error (\(peripheralTag(peripheral))): \(error!.localizedDescription)")
+                return
+            }
+            let siblingServices = peripheral.services ?? []
+            for service in siblingServices where service.uuid == GalaxyBudsUUIDs.samsungControlService ||
+                service.uuid == GalaxyBudsUUIDs.samsungSecondaryControlService {
+                peripheral.discoverCharacteristics(nil, for: service)
+            }
+            return
+        }
+
         guard peripheral.identifier == activePeripheral?.identifier else { return }
 
         if let error {
@@ -1202,6 +1541,7 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
 
         let services = peripheral.services ?? []
         let hasSamsungPipe = services.contains { $0.uuid == GalaxyBudsUUIDs.samsungControlService }
+        let hasSecondaryPipe = services.contains { $0.uuid == GalaxyBudsUUIDs.samsungSecondaryControlService }
 
         // If targeted discovery found no Samsung control pipe, run ONE full discovery (`nil`) so diagnostics
         // reveal every GATT service exposed by this earbud model/firmware.
@@ -1216,12 +1556,14 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         deviceInfo.hasBatteryService = services.contains { $0.uuid == GalaxyBudsUUIDs.batteryService }
         deviceInfo.hasDeviceInfoService = services.contains { $0.uuid == GalaxyBudsUUIDs.deviceInformationService }
         deviceInfo.hasVolumeService = services.contains { $0.uuid == GalaxyBudsUUIDs.volumeControlService }
+        deviceInfo.hasSecondarySamsungPipe = hasSecondaryPipe
         emit(.deviceInfoUpdated(deviceInfo))
 
         log(.bluetooth, "Discovered \(services.count) GATT service(s): \(deviceInfo.discoveredServiceUUIDs.joined(separator: ", "))")
 
         let hasKnownServices = services.contains {
             $0.uuid == GalaxyBudsUUIDs.samsungControlService ||
+            $0.uuid == GalaxyBudsUUIDs.samsungSecondaryControlService ||
             $0.uuid == GalaxyBudsUUIDs.batteryService ||
             $0.uuid == GalaxyBudsUUIDs.deviceInformationService
         }
@@ -1235,7 +1577,8 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
         var batteryServiceIndex = 0
 
         for service in services {
-            if service.uuid == GalaxyBudsUUIDs.samsungControlService {
+            if service.uuid == GalaxyBudsUUIDs.samsungControlService ||
+               service.uuid == GalaxyBudsUUIDs.samsungSecondaryControlService {
                 peripheral.discoverCharacteristics(nil, for: service)
             } else if service.uuid == GalaxyBudsUUIDs.batteryService {
                 let fallbackSlot = orderedFallbackSlots[min(batteryServiceIndex, orderedFallbackSlots.count - 1)]
@@ -1260,7 +1603,7 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             }
         }
 
-        if !hasSamsungPipe {
+        if !hasSamsungPipe && !hasSecondaryPipe {
             nonControlPipeIDs.insert(peripheral.identifier)
             // Check if another system-connected or discovered sibling bud (e.g. Right vs Left) exposes A7A473E9!
             if let controlSibling = findBetterControlPipeSibling(excluding: peripheral.identifier) {
@@ -1274,11 +1617,12 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     }
 
     private func handleCharacteristicsDiscovered(_ peripheral: CBPeripheral, service: CBService, error: Error?) {
-        guard peripheral.identifier == activePeripheral?.identifier else { return }
+        let isSibling = (peripheral.identifier == siblingControlPeripheral?.identifier)
+        guard isSibling || peripheral.identifier == activePeripheral?.identifier else { return }
 
         if let error {
             log(.error, "Characteristic discovery failed for \(service.uuid.uuidString): \(error.localizedDescription)")
-            if service.uuid == GalaxyBudsUUIDs.samsungControlService {
+            if !isSibling && service.uuid == GalaxyBudsUUIDs.samsungControlService {
                 finalizeConnectionIfReady()
             }
             return
@@ -1290,22 +1634,84 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
             let uuidList = characteristics.map {
                 "\($0.uuid.uuidString)[props=0x\(String(format: "%02X", $0.properties.rawValue))]"
             }.joined(separator: ", ")
-            log(.bluetooth, "A7A473E9 characteristics: \(uuidList)")
+            log(.bluetooth, "\(isSibling ? "Sibling " : "")A7A473E9 characteristics: \(uuidList)")
 
-            writeCharacteristic = characteristics.first { $0.uuid == GalaxyBudsUUIDs.samsungWriteCharacteristic }
+            let discoveredWrite = characteristics.first { $0.uuid == GalaxyBudsUUIDs.samsungWriteCharacteristic }
                 ?? characteristics.first { $0.properties.contains(.write) || $0.properties.contains(.writeWithoutResponse) }
+            let discoveredNotify = characteristics.first { $0.uuid == GalaxyBudsUUIDs.samsungNotifyCharacteristic }
+                ?? characteristics.first { $0.properties.contains(.notify) || $0.properties.contains(.indicate) }
+
+            // Critical for BES datapath firmware (app_datapath_server_tx_ccc_changed_handler):
+            // enabling notifications (CCCD = 1) on A7A48322 activates the datapath server session
+            // and triggers LE authentication/encryption if PERM(SVC_AUTH) is enforced.
+            if let notifyChar = discoveredNotify,
+               notifyChar.properties.contains(.notify) || notifyChar.properties.contains(.indicate) {
+                if !notifyChar.isNotifying {
+                    peripheral.setNotifyValue(true, for: notifyChar)
+                    log(.bluetooth, "Subscribing to \(isSibling ? "sibling " : "")A7A48322 CCCD notifications")
+                }
+            }
+
+            if isSibling {
+                siblingWriteCharacteristic = discoveredWrite
+                siblingNotifyCharacteristic = discoveredNotify
+                if discoveredWrite != nil {
+                    log(.bluetooth, "Sibling control mirror ready on \(peripheralTag(peripheral)) — dual-bud command mirroring active")
+                    updateActiveControlHandleCount()
+                }
+                return
+            }
+
+            writeCharacteristic = discoveredWrite
+            notifyCharacteristic = discoveredNotify
 
             if let writeChar = writeCharacteristic {
                 nonControlPipeIDs.remove(peripheral.identifier)
                 deviceInfo.hasSamsungControlPipe = true
                 let writeType = resolvedWriteType(for: writeChar)
                 deviceInfo.maxWriteLength = peripheral.maximumWriteValueLength(for: writeType)
+                updateActiveControlHandleCount()
                 emit(.deviceInfoUpdated(deviceInfo))
                 log(.bluetooth, "Samsung BLE write pipe ready (\(writeChar.uuid.uuidString), \(writeType == .withoutResponse ? "noRsp" : "withRsp"), MTU \(deviceInfo.maxWriteLength) B)")
             }
 
             finalizeConnectionIfReady()
-        } else if service.uuid == GalaxyBudsUUIDs.batteryService {
+        } else if service.uuid == GalaxyBudsUUIDs.samsungSecondaryControlService {
+            let uuidList = characteristics.map {
+                "\($0.uuid.uuidString)[props=0x\(String(format: "%02X", $0.properties.rawValue))]"
+            }.joined(separator: ", ")
+            log(.bluetooth, "\(isSibling ? "Sibling " : "")8FE1 characteristics: \(uuidList)")
+
+            let discoveredSecWrite = characteristics.first { $0.uuid == GalaxyBudsUUIDs.samsungSecondaryWriteCharacteristic }
+                ?? characteristics.first { $0.properties.contains(.write) || $0.properties.contains(.writeWithoutResponse) }
+            let discoveredSecNotify = characteristics.first { $0.uuid == GalaxyBudsUUIDs.samsungSecondaryNotifyCharacteristic }
+                ?? characteristics.first { $0.properties.contains(.notify) || $0.properties.contains(.indicate) }
+
+            if let secNotify = discoveredSecNotify,
+               secNotify.properties.contains(.notify) || secNotify.properties.contains(.indicate),
+               !secNotify.isNotifying {
+                peripheral.setNotifyValue(true, for: secNotify)
+            }
+
+            if isSibling {
+                siblingSecondaryWriteCharacteristic = discoveredSecWrite
+                updateActiveControlHandleCount()
+                return
+            }
+
+            secondaryWriteCharacteristic = discoveredSecWrite
+            secondaryNotifyCharacteristic = discoveredSecNotify
+            if let secWrite = discoveredSecWrite {
+                deviceInfo.hasSecondarySamsungPipe = true
+                if writeCharacteristic == nil {
+                    deviceInfo.hasSamsungControlPipe = true
+                    deviceInfo.maxWriteLength = peripheral.maximumWriteValueLength(for: resolvedWriteType(for: secWrite))
+                    finalizeConnectionIfReady()
+                }
+                updateActiveControlHandleCount()
+                emit(.deviceInfoUpdated(deviceInfo))
+            }
+        } else if !isSibling && service.uuid == GalaxyBudsUUIDs.batteryService {
             for characteristic in characteristics {
                 if characteristic.uuid == GalaxyBudsUUIDs.batteryLevelCharacteristic {
                     batteryLevelCharacteristics.append(characteristic)
@@ -1322,7 +1728,7 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
                     peripheral.readValue(for: characteristic)
                 }
             }
-        } else if service.uuid == GalaxyBudsUUIDs.deviceInformationService {
+        } else if !isSibling && service.uuid == GalaxyBudsUUIDs.deviceInformationService {
             for characteristic in characteristics {
                 peripheral.readValue(for: characteristic)
             }
@@ -1369,17 +1775,20 @@ public final class CoreBluetoothService: NSObject, BudsBluetoothServiceProtocol 
     }
 
     private func handleCharacteristicValueUpdated(_ peripheral: CBPeripheral, characteristic: CBCharacteristic, error: Error?) {
-        guard peripheral.identifier == activePeripheral?.identifier else { return }
+        let isSibling = (peripheral.identifier == siblingControlPeripheral?.identifier)
+        guard isSibling || peripheral.identifier == activePeripheral?.identifier else { return }
         if let error {
             log(.error, "Read/notify error on \(characteristic.uuid.uuidString): \(error.localizedDescription)")
             return
         }
         guard let data = characteristic.value, !data.isEmpty else { return }
 
-        if characteristic.uuid == GalaxyBudsUUIDs.samsungNotifyCharacteristic {
+        if characteristic.uuid == GalaxyBudsUUIDs.samsungNotifyCharacteristic ||
+           characteristic.uuid == GalaxyBudsUUIDs.samsungSecondaryNotifyCharacteristic {
             handleSamsungNotifyBytes(data)
             return
         }
+        guard !isSibling else { return }
 
         if characteristic.uuid == GalaxyBudsUUIDs.batteryLevelCharacteristic,
            let service = characteristic.service,
@@ -1638,6 +2047,11 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
             discoveredPeripherals[peripheral.identifier] = peripheral
             if activePeripheral == nil {
                 initiateConnect(to: peripheral, isAutoReconnect: true)
+            } else if currentConnectionState.isConnected,
+                      peripheral.identifier != activePeripheral?.identifier,
+                      siblingControlPeripheral == nil,
+                      !nonControlPipeIDs.contains(peripheral.identifier) {
+                attachSiblingControlPeripheral(peripheral)
             } else {
                 tryAttachAlternateIfWaiting(peripheral)
             }
@@ -1688,6 +2102,16 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
+            if peripheral.identifier == siblingControlPeripheral?.identifier {
+                log(.bluetooth, "Sibling control mirror did not connect (\(peripheralTag(peripheral))): \(error?.localizedDescription ?? "timeout")")
+                siblingControlPeripheral = nil
+                siblingWriteCharacteristic = nil
+                siblingNotifyCharacteristic = nil
+                siblingSecondaryWriteCharacteristic = nil
+                updateActiveControlHandleCount()
+                return
+            }
+
             guard peripheral.identifier == activePeripheral?.identifier else { return }
             cancelServiceDiscoveryWatchdog()
             let reason = error?.localizedDescription ?? "The earbuds did not respond to the connection request."
@@ -1707,13 +2131,32 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
+            if peripheral.identifier == siblingControlPeripheral?.identifier {
+                pendingNoRspWrites.removeAll { $0.peripheralID == peripheral.identifier }
+                siblingControlPeripheral = nil
+                siblingWriteCharacteristic = nil
+                siblingNotifyCharacteristic = nil
+                siblingSecondaryWriteCharacteristic = nil
+                updateActiveControlHandleCount()
+                log(.bluetooth, "Sibling control mirror disconnected (\(peripheralTag(peripheral)))")
+                return
+            }
+
             guard peripheral.identifier == activePeripheral?.identifier else { return }
 
+            probeTask?.cancel()
+            probeTask = nil
             stopBackgroundTasks()
             cancelServiceDiscoveryWatchdog()
             frameAssembler.reset()
             chargingTracker.reset()
+            pendingNoRspWrites.removeAll { $0.peripheralID == peripheral.identifier }
             writeCharacteristic = nil
+            notifyCharacteristic = nil
+            secondaryWriteCharacteristic = nil
+            secondaryNotifyCharacteristic = nil
+            deviceInfo.isControlPipeNotifying = false
+            updateActiveControlHandleCount()
 
             let wasRequestedRestart = (restartAfterCancellationID == peripheral.identifier)
             if wasRequestedRestart {
@@ -1735,6 +2178,7 @@ extension CoreBluetoothService: CBCentralManagerDelegate {
                 startBLEScan()
                 startMaintenanceLoop()
             } else {
+                disconnectSiblingControlPeripheral()
                 activePeripheral = nil
                 connectIssuedAt = nil
                 currentConnectionState = .idle
@@ -1798,12 +2242,24 @@ extension CoreBluetoothService: CBPeripheralDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
-            guard peripheral.identifier == activePeripheral?.identifier else { return }
+            let isSibling = (peripheral.identifier == siblingControlPeripheral?.identifier)
+            guard isSibling || peripheral.identifier == activePeripheral?.identifier else { return }
+            let prefix = isSibling ? "Sibling " : ""
             if let error {
-                log(.error, "Notification subscription failed for \(characteristic.uuid.uuidString): \(error.localizedDescription)")
+                log(.error, "\(prefix)Notification subscription failed for \(characteristic.uuid.uuidString): \(error.localizedDescription)")
             } else {
-                log(.bluetooth, "Notifications \(characteristic.isNotifying ? "active" : "stopped") on \(characteristic.uuid.uuidString)")
+                log(.bluetooth, "\(prefix)Notifications \(characteristic.isNotifying ? "active" : "stopped") on \(characteristic.uuid.uuidString)")
+                if !isSibling && characteristic.uuid == GalaxyBudsUUIDs.samsungNotifyCharacteristic {
+                    deviceInfo.isControlPipeNotifying = characteristic.isNotifying
+                    emit(.deviceInfoUpdated(deviceInfo))
+                }
             }
+        }
+    }
+
+    public nonisolated func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        MainActor.assumeIsolated {
+            flushPendingNoRspWrites(for: peripheral)
         }
     }
 
@@ -1822,9 +2278,20 @@ extension CoreBluetoothService: CBPeripheralDelegate {
         error: Error?
     ) {
         MainActor.assumeIsolated {
-            guard peripheral.identifier == activePeripheral?.identifier else { return }
+            let isSibling = (peripheral.identifier == siblingControlPeripheral?.identifier)
+            guard isSibling || peripheral.identifier == activePeripheral?.identifier else { return }
+            if isSibling {
+                if let error {
+                    log(.error, "Sibling ATT write error on \(characteristic.uuid.uuidString): \(error.localizedDescription)")
+                } else {
+                    log(.bluetooth, "Sibling ATT write confirmed on \(characteristic.uuid.uuidString)")
+                }
+                return
+            }
+
             guard characteristic.uuid == writeCharacteristic?.uuid ||
-                  characteristic.uuid == GalaxyBudsUUIDs.samsungWriteCharacteristic else {
+                  characteristic.uuid == GalaxyBudsUUIDs.samsungWriteCharacteristic ||
+                  characteristic.uuid == GalaxyBudsUUIDs.samsungSecondaryWriteCharacteristic else {
                 if let error {
                     log(.error, "GATT write error on \(characteristic.uuid.uuidString): \(error.localizedDescription)")
                 }
@@ -1842,7 +2309,7 @@ extension CoreBluetoothService: CBPeripheralDelegate {
                    let retryFrame = lastPendingWriteFrame {
                     autoFallbackToWithoutResponse = true
                     log(.bluetooth, "Auto-switching BLE writes to writeWithoutResponse and retrying \(pendingDesc)")
-                    writeChunks(retryFrame, to: characteristic, on: peripheral, type: .withoutResponse)
+                    writeChunks(retryFrame, to: characteristic, on: peripheral, type: .withoutResponse, description: pendingDesc)
                     log(.tx, "\(pendingDesc) (retry noRsp)", hex: retryFrame.hexDescription)
                     emit(.writeStatusUpdated(succeeded: true, detail: "Sent via No-Ack fallback (\(pendingDesc))"))
                     lastPendingWriteFrame = nil

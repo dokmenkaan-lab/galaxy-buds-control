@@ -39,8 +39,15 @@ public enum GalaxyBudsUUIDs {
     public static let samsungControlServiceString = "A7A473E9-19C6-491B-AEA6-7EA92B8F043A"
     /// Write characteristic (iPhone -> Galaxy Buds) accepting framed `FD ... DD` packets.
     public static let samsungWriteCharacteristicString = "A7A48311-19C6-491B-AEA6-7EA92B8F043A"
-    /// Notify characteristic (Galaxy Buds -> iPhone) for optional inbound packets.
+    /// Notify characteristic (Galaxy Buds -> iPhone) activating the BES datapath server CCCD.
     public static let samsungNotifyCharacteristicString = "A7A48322-19C6-491B-AEA6-7EA92B8F043A"
+
+    /// Secondary Samsung 16-bit GATT service observed on Galaxy Buds2 Pro (`SM-R510`).
+    public static let samsungSecondaryControlServiceString = "8FE1"
+    /// Write characteristic inside Samsung `8FE1`.
+    public static let samsungSecondaryWriteCharacteristicString = "8FCC"
+    /// Notify characteristic inside Samsung `8FE1`.
+    public static let samsungSecondaryNotifyCharacteristicString = "8FCB"
 
     public static var samsungControlService: CBUUID {
         CBUUID(string: samsungControlServiceString)
@@ -52,6 +59,18 @@ public enum GalaxyBudsUUIDs {
 
     public static var samsungNotifyCharacteristic: CBUUID {
         CBUUID(string: samsungNotifyCharacteristicString)
+    }
+
+    public static var samsungSecondaryControlService: CBUUID {
+        CBUUID(string: samsungSecondaryControlServiceString)
+    }
+
+    public static var samsungSecondaryWriteCharacteristic: CBUUID {
+        CBUUID(string: samsungSecondaryWriteCharacteristicString)
+    }
+
+    public static var samsungSecondaryNotifyCharacteristic: CBUUID {
+        CBUUID(string: samsungSecondaryNotifyCharacteristicString)
     }
 
     // MARK: - Standard Bluetooth SIG Battery Service (0x180F)

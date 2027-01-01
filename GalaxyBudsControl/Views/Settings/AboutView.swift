@@ -155,8 +155,8 @@ public struct AboutView: View {
     }
 
     private var appVersionString: String {
-        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.2"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "6"
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "7"
         return "\(short) (\(build))"
     }
 }

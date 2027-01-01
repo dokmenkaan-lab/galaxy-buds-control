@@ -45,8 +45,10 @@ public final class DeviceDiagnosticsViewModel {
 
     /// Generates a clean plain-text diagnostic export suitable for `ShareLink` or clipboard copy.
     public func buildDiagnosticReport() -> String {
+        let shortVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.5"
+        let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "7"
         var lines: [String] = []
-        lines.append("Galaxy Buds Control — Diagnostic Report")
+        lines.append("Galaxy Buds Control \(shortVersion) (\(buildNumber)) — Diagnostic Report")
         lines.append("Generated: \(Date().ISO8601Format())")
         lines.append("Connection State: \(session.connectionState.statusTitle)")
         lines.append("Device Name: \(session.deviceInfo.name)")
@@ -63,6 +65,9 @@ public final class DeviceDiagnosticsViewModel {
         }
         lines.append("Peripheral UUID: \(session.deviceInfo.formattedPeripheralID)")
         lines.append("Samsung Control Pipe (A7A473E9): \(session.deviceInfo.hasSamsungControlPipe ? "Available" : "Unavailable")")
+        lines.append("BES Notify CCCD (A7A48322): \(session.deviceInfo.isControlPipeNotifying ? "Subscribed" : "Inactive")")
+        lines.append("Active Control Handles: \(session.deviceInfo.activeControlHandleCount) earbud(s)")
+        lines.append("Secondary Samsung Pipe (8FE1): \(session.deviceInfo.hasSecondarySamsungPipe ? "Present" : "Not Exposed")")
         lines.append("BLE Write Mode: \(session.bleWriteMode.description)")
         lines.append("Last Command: \(session.lastWriteFeedback ?? "None")")
         lines.append("Inbound Protocol Readback: \(session.deviceInfo.hasReceivedInboundProtocolFrame ? "Active" : "RFCOMM-Only on Current Firmware")")

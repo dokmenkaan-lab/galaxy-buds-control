@@ -21,6 +21,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "2.5",
+          "buildVersion": "7",
+          "date": "2027-01-01T18:35:00Z",
+          "localizedDescription": "Firmware-level Galaxy Buds2 Pro & LE Audio iOS BLE fix: enables A7A48322 CCCD notifications on connect (activating BES app_datapath_server_tx_ccc_changed_handler & LE authentication), connects simultaneously to both Left and Right A7A473E9 earbud handles (Coordinated Set 1846) and mirrors commands to both buds regardless of Primary/Secondary role, paces writeWithoutResponse via canSendWriteWithoutResponse + peripheralIsReady, discovers secondary 8FE1/8FCC/8FCB Buds2 Pro pipe, preserves manual model overrides across DIS reads, and adds a 1-tap Hardware Protocol Probe in Device.",
+          "downloadURL": "https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.5/GalaxyBudsControl.ipa",
+          "size": 880000,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.4",
           "buildVersion": "6",
           "date": "2026-12-30T10:28:26Z",
@@ -85,6 +94,16 @@
     }
   ],
   "news": [
+    {
+      "title": "Galaxy Buds Control 2.5 — BES CCCD & Dual-Bud Mirror Fix",
+      "identifier": "galaxy_buds_control_2_5",
+      "caption": "Enables A7A48322 CCCD activation for BES firmware, mirrors commands simultaneously to both Left & Right earbuds, adds canSendWriteWithoutResponse pacing, 8FE1 discovery, and Hardware Protocol Probe.",
+      "date": "2027-01-01T18:35:00Z",
+      "tintColor": "#000000",
+      "notify": false,
+      "url": "https://dokmenkaan-lab.github.io/galaxy-buds-control/",
+      "appID": "com.galaxybudscontrol.app"
+    },
     {
       "title": "Galaxy Buds Control 2.4 — Real-Hardware ANC & EQ Fix",
       "identifier": "galaxy_buds_control_2_4",

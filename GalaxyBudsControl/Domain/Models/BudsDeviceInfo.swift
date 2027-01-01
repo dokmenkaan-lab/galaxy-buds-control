@@ -24,6 +24,9 @@ public struct BudsDeviceInfo: Codable, Sendable, Equatable {
     public var colorName: String?
     public var statusRevision: Int?
     public var hasSamsungControlPipe: Bool
+    public var hasSecondarySamsungPipe: Bool
+    public var isControlPipeNotifying: Bool
+    public var activeControlHandleCount: Int
     public var hasBatteryService: Bool
     public var hasDeviceInfoService: Bool
     public var hasVolumeService: Bool
@@ -44,6 +47,9 @@ public struct BudsDeviceInfo: Codable, Sendable, Equatable {
         colorName: String? = nil,
         statusRevision: Int? = nil,
         hasSamsungControlPipe: Bool = false,
+        hasSecondarySamsungPipe: Bool = false,
+        isControlPipeNotifying: Bool = false,
+        activeControlHandleCount: Int = 0,
         hasBatteryService: Bool = false,
         hasDeviceInfoService: Bool = false,
         hasVolumeService: Bool = false,
@@ -63,6 +69,9 @@ public struct BudsDeviceInfo: Codable, Sendable, Equatable {
         self.colorName = colorName
         self.statusRevision = statusRevision
         self.hasSamsungControlPipe = hasSamsungControlPipe
+        self.hasSecondarySamsungPipe = hasSecondarySamsungPipe
+        self.isControlPipeNotifying = isControlPipeNotifying
+        self.activeControlHandleCount = activeControlHandleCount
         self.hasBatteryService = hasBatteryService
         self.hasDeviceInfoService = hasDeviceInfoService
         self.hasVolumeService = hasVolumeService

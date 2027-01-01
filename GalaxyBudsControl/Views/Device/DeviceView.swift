@@ -173,7 +173,7 @@ public struct DeviceView: View {
             #else
             MinimalInfoRow(
                 "Control Pipe (A7A4)",
-                value: session.deviceInfo.hasSamsungControlPipe ? "Available" : "Unavailable"
+                value: controlPipeSummary
             )
             HairlineDivider(leadingInset: LayoutMetrics.horizontalPadding)
 
@@ -233,6 +233,11 @@ public struct DeviceView: View {
                         }
                         .buttonStyle(MonochromePrimaryButtonStyle())
                     } else {
+                        Button("Run Hardware Protocol Probe") {
+                            session.runProtocolProbe()
+                        }
+                        .buttonStyle(MonochromeSecondaryButtonStyle())
+
                         Button("Send 0x88 Handshake (Optional)") {
                             session.sendManagerHandshake()
                         }
@@ -253,6 +258,23 @@ public struct DeviceView: View {
             .padding(.horizontal, LayoutMetrics.horizontalPadding)
             .padding(.top, 12)
         }
+    }
+
+    private var controlPipeSummary: String {
+        guard session.deviceInfo.hasSamsungControlPipe else {
+            return "Unavailable"
+        }
+        var tags: [String] = []
+        if session.deviceInfo.activeControlHandleCount > 1 {
+            tags.append("\(session.deviceInfo.activeControlHandleCount) Buds")
+        }
+        if session.deviceInfo.isControlPipeNotifying {
+            tags.append("CCCD On")
+        }
+        if session.deviceInfo.hasSecondarySamsungPipe {
+            tags.append("+8FE1")
+        }
+        return tags.isEmpty ? "Available" : "Available (\(tags.joined(separator: " · ")))"
     }
 
     // MARK: - 3. Live RSSI Signal

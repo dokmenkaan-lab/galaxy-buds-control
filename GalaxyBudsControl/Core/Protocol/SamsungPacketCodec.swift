@@ -91,6 +91,19 @@ public enum SamsungPacketCodec {
         return frame
     }
 
+    /// Encodes an alternate Samsung SMEP `FC ... CC` frame using the same length header and CRC-16/XMODEM.
+    public static func encodeAlternateSMEP(
+        messageID: SamsungMessageID,
+        payload: [UInt8] = []
+    ) -> Data {
+        var frame = encode(messageID: messageID, payload: payload)
+        if frame.count >= minimumFrameLength {
+            frame[0] = 0xFC
+            frame[frame.count - 1] = 0xCC
+        }
+        return frame
+    }
+
     /// Attempts to decode a single standalone frame with full SOM, EOM, length, and CRC verification.
     public static func decodeSingleFrame(_ data: Data) -> SamsungFrame? {
         var assembler = SamsungFrameStreamAssembler()

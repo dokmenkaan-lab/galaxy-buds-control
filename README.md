@@ -3,7 +3,7 @@
 **Native iOS, macOS & Windows Controller for Samsung Galaxy Buds 2, 3, 4, FE, Core & Pro Series**
 
 - **Website:** [dokmenkaan-lab.github.io/galaxy-buds-control](https://dokmenkaan-lab.github.io/galaxy-buds-control/)
-- **iOS IPA (`v2.4`):** [Download `GalaxyBudsControl.ipa`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.4/GalaxyBudsControl.ipa)
+- **iOS IPA (`v2.5`):** [Download `GalaxyBudsControl.ipa`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.5/GalaxyBudsControl.ipa)
 - **macOS Universal DMG (Apple Silicon & Intel):** [Download `GalaxyBudsControl-macOS.dmg`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.4/GalaxyBudsControl-macOS.dmg)
 - **Windows 10/11 Portable EXE (x64):** [Download `GalaxyBudsControl-Windows-x64.exe`](https://github.com/dokmenkaan-lab/galaxy-buds-control/releases/download/v2.4/GalaxyBudsControl-Windows-x64.exe)
 - **AltStore / SideStore / Feather Source:** `https://raw.githubusercontent.com/dokmenkaan-lab/galaxy-buds-control/main/altstore-source.json`

@@ -51,6 +51,8 @@ public final class BudsSessionViewModel {
     private var wasPreviouslyConnected = false
     private var notifiedLowBatteryComponents: Set<String> = []
     private var autoReconnectAttempted = false
+    private var manualModelOverride: GalaxyBudsModel?
+    private var manualOverridePeripheralID: UUID?
 
     private static let maxLogCount = 400
     private static let maxRSSISamples = 48
@@ -221,6 +223,8 @@ public final class BudsSessionViewModel {
     /// Allows manually overriding the active Galaxy Buds model (useful for renamed earbuds before DIS loads).
     public func selectModelOverride(_ model: GalaxyBudsModel) {
         haptics.trigger(.selection)
+        manualModelOverride = model
+        manualOverridePeripheralID = deviceInfo.peripheralID
         deviceInfo.model = model
         deviceInfo.modelNumber = model.modelNumber
         if !isConnected {
@@ -305,6 +309,13 @@ public final class BudsSessionViewModel {
         lastErrorMessage = nil
         bluetoothService.retryControlPipeDiscovery()
         showTemporaryBanner("Searching for Samsung control pipe (A7A473E9)…")
+    }
+
+    public func runProtocolProbe() {
+        haptics.trigger(.mediumImpact)
+        lastErrorMessage = nil
+        bluetoothService.runProtocolProbe()
+        showTemporaryBanner("Running multi-pipe BLE probe (A7A4 + 8FE1 + sibling bud)…")
     }
 
     public func sendManagerHandshake() {
@@ -686,13 +697,24 @@ public final class BudsSessionViewModel {
         case .batteryUpdated(let newBattery):
             handleBatteryUpdate(newBattery)
         case .deviceInfoUpdated(let info):
-            deviceInfo = info
-            settingsStore.lastConnectedModel = info.model
+            var merged = info
+            if let overrideModel = manualModelOverride {
+                if manualOverridePeripheralID == nil || merged.peripheralID == manualOverridePeripheralID {
+                    merged.model = overrideModel
+                    merged.modelNumber = overrideModel.modelNumber
+                } else {
+                    // Switched to a different physical earbud pair: clear the old override.
+                    manualModelOverride = nil
+                    manualOverridePeripheralID = nil
+                }
+            }
+            deviceInfo = merged
+            settingsStore.lastConnectedModel = merged.model
             clampControlStateForActiveModel()
-            if let id = info.peripheralID {
+            if let id = merged.peripheralID {
                 settingsStore.lastConnectedPeripheralID = id
                 settingsStore.rememberPeripheralID(id)
-                settingsStore.lastConnectedDeviceName = info.name
+                settingsStore.lastConnectedDeviceName = merged.name
             }
         case .inboundProtocolEvent(let protoEvent):
             handleInboundProtocolEvent(protoEvent)
